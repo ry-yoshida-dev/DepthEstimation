@@ -3,11 +3,11 @@ from collections.abc import Mapping, Sequence
 from typing import ClassVar, cast
 
 import torch
+from array_type import Float32Array
 from PIL import Image
 from transformers import AutoImageProcessor, AutoModelForDepthEstimation
 from transformers.modeling_outputs import DepthEstimatorOutput
 
-from ..array_types import FloatArray
 from ..estimator import DepthEstimator
 from ..options import DepthBackend
 from ..prompt_depth import PromptDepth
@@ -103,6 +103,6 @@ class TransformersDepthEstimator(DepthEstimator):
         return DepthMap(values=self._to_array(prediction, image), kind=self.settings.depth_kind)
 
     @staticmethod
-    def _to_array(prediction: Prediction, image: Image.Image) -> FloatArray:
+    def _to_array(prediction: Prediction, image: Image.Image) -> Float32Array:
         depth: torch.Tensor = prediction["predicted_depth"]
         return depth.reshape(image.height, image.width).float().cpu().numpy()

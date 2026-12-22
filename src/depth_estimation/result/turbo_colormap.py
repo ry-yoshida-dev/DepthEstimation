@@ -1,8 +1,7 @@
 from typing import ClassVar
 
 import numpy as np
-
-from ..array_types import ByteArray, FloatArray
+from array_type import Float32Array, UInt8Array
 
 
 class TurboColormap:
@@ -17,22 +16,22 @@ class TurboColormap:
     )
 
     @classmethod
-    def apply(cls, values: FloatArray) -> ByteArray:
+    def apply(cls, values: Float32Array) -> UInt8Array:
         """
         Map values in ``[0, 1]`` to colors, from dark blue through green to dark red.
 
         Parameters
         ----------
-        values : FloatArray
+        values : Float32Array
             Values of any shape; values outside ``[0, 1]`` are clipped.
 
         Returns
         -------
-        ByteArray
+        UInt8Array
             RGB colors with shape ``values.shape + (3,)``.
         """
-        clipped: FloatArray = np.clip(values, 0.0, 1.0)
-        powers: FloatArray = np.stack([clipped**exponent for exponent in range(6)], axis=-1)
-        coefficients: FloatArray = np.asarray(cls.COEFFICIENTS, dtype=np.float32)
-        colors: FloatArray = np.clip(powers @ coefficients.T, 0.0, 1.0)
+        clipped: Float32Array = np.clip(values, 0.0, 1.0)
+        powers: Float32Array = np.stack([clipped**exponent for exponent in range(6)], axis=-1)
+        coefficients: Float32Array = np.asarray(cls.COEFFICIENTS, dtype=np.float32)
+        colors: Float32Array = np.clip(powers @ coefficients.T, 0.0, 1.0)
         return (colors * 255.0 + 0.5).astype(np.uint8)

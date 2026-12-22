@@ -7,7 +7,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-10-31T12:56:28.526139Z"
+exclude-newer = "2026-12-15T02:39:16.116104Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -30,6 +30,14 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/a9/d2/f4d173e22df740bc37b1db102b386ba719b66e95b0f0d751f556b387e6d2/anyio-4.15.1.tar.gz", hash = "sha256:9f28306018cbd6d329e64a36d58256edff76dd996fe423bc957326e578b82a94", size = 276966, upload-time = "2026-09-05T10:42:39.44Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/12/b8/4bd346e22b28902df4d651910f5242c28d84e4a5c2435ca5c3f797ed7e2e/anyio-4.15.1-py3-none-any.whl", hash = "sha256:6152fdbbf9a77fdec97731721bebf7c4c44f7c29b424b0065826173efc7ed101", size = 132079, upload-time = "2026-09-05T10:42:37.923Z" },
+]
+
+[[package]]
+name = "array-type"
+version = "0.1.0"
+source = { git = "https://github.com/ry-yoshida-dev/ArrayType.git?rev=9000dfb88da405c2bff976895afdfff6a76096b4#9000dfb88da405c2bff976895afdfff6a76096b4" }
+dependencies = [
+    { name = "numpy" },
 ]
 
 [[package]]
@@ -210,6 +218,7 @@ name = "depth-estimation"
 version = "0.0.1"
 source = { editable = "." }
 dependencies = [
+    { name = "array-type" },
     { name = "numpy" },
     { name = "pillow" },
     { name = "pyyaml" },
@@ -229,6 +238,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "array-type", git = "https://github.com/ry-yoshida-dev/ArrayType.git?rev=9000dfb88da405c2bff976895afdfff6a76096b4" },
     { name = "basedpyright", marker = "extra == 'dev'" },
     { name = "mypy", marker = "extra == 'dev'" },
     { name = "numpy" },

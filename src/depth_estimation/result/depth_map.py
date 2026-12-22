@@ -1,10 +1,10 @@
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import Float32Array, UInt8Array
 from numpy.typing import NDArray
 from PIL import Image
 
-from ..array_types import ByteArray, FloatArray
 from ..options import DepthKind
 from .turbo_colormap import TurboColormap
 
@@ -16,7 +16,7 @@ class DepthMap:
 
     Attributes
     ----------
-    values : FloatArray
+    values : Float32Array
         Depth with shape (height, width); ``kind`` says what the values mean.
     kind : DepthKind
         Meters, or inverse depth up to an unknown scale and shift.
@@ -31,7 +31,7 @@ class DepthMap:
         If ``values`` is not a non-empty 2-D array.
     """
 
-    values: FloatArray
+    values: Float32Array
     kind: DepthKind
     focal_length_pixels: float | None = None
     field_of_view_degrees: float | None = None
@@ -64,7 +64,7 @@ class DepthMap:
         """
         return int(self.values.shape[1])
 
-    def nearness(self) -> FloatArray:
+    def nearness(self) -> Float32Array:
         """
         Inverse depth stretched to ``[0, 1]``, comparable in direction across kinds, for visualization and ranking.
 
@@ -73,11 +73,11 @@ class DepthMap:
 
         Returns
         -------
-        FloatArray
+        Float32Array
             Values with the shape of ``values``; ``1`` is the nearest pixel. Pixels without a valid depth, and images
             of one constant depth, are ``0``.
         """
-        inverse_depth: FloatArray
+        inverse_depth: Float32Array
         match self.kind:
             case DepthKind.METRIC:
                 inverse_depth = np.full_like(self.values, np.nan)
@@ -92,7 +92,7 @@ class DepthMap:
         value_range: np.float32 = inverse_depth[is_valid].max() - lowest
         if value_range <= 0.0:
             return np.zeros_like(self.values)
-        stretched: FloatArray = (inverse_depth - lowest) / value_range
+        stretched: Float32Array = (inverse_depth - lowest) / value_range
         return np.where(is_valid, stretched, np.float32(0.0))
 
     def to_grayscale_image(self) -> Image.Image:
@@ -104,7 +104,7 @@ class DepthMap:
         Image.Image
             Image of mode ``L``.
         """
-        pixels: ByteArray = (self.nearness() * 255.0 + 0.5).astype(np.uint8)
+        pixels: UInt8Array = (self.nearness() * 255.0 + 0.5).astype(np.uint8)
         return Image.fromarray(pixels)
 
     def to_colored_image(self) -> Image.Image:

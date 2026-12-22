@@ -12,7 +12,6 @@ supported model, and the backends implementing the interface.
 | [estimator.py](./estimator.py) | `DepthEstimator`: runtime-independent base estimating images eagerly or streamed, with mini-batching, RGB conversion and prompt depth validation. |
 | [prompt_depth.py](./prompt_depth.py) | `PromptDepth`: validated low-resolution metric depth of one image, for Prompt Depth Anything. |
 | [rgb_conversion.py](./rgb_conversion.py) | `RgbConversion`: turns 8-bit images into RGB over a white background and rejects high bit depths. |
-| [array_types.py](./array_types.py) | NumPy array aliases (`FloatArray`, `ByteArray`). |
 | [settings/](./settings/README.md) | `EstimatorSettings` with `from_mapping` and `build()`, and `PresetCatalog` loading packaged presets and YAML files. |
 | [options/](./options/README.md) | `DepthBackend`, `DepthKind`, `Device` and `Precision`: options composing `EstimatorSettings`. |
 | [result/](./result/README.md) | `DepthMap` and the `TurboColormap` rendering it. |

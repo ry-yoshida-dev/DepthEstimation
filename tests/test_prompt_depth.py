@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
+from array_type import Float32Array
 from PIL import Image
 
 from depth_estimation import PromptDepth
-from depth_estimation.array_types import FloatArray
 
 
 def test_from_image_scales_16_bit_millimeters_to_meters() -> None:
@@ -23,7 +23,7 @@ def test_from_image_scales_16_bit_millimeters_to_meters() -> None:
         (np.ones((2, 2), dtype=np.float32), "constant"),
     ],
 )
-def test_invalid_meters_raise(meters: FloatArray, message: str) -> None:
+def test_invalid_meters_raise(meters: Float32Array, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         PromptDepth(meters)
 

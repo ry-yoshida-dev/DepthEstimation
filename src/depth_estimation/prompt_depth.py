@@ -1,9 +1,8 @@
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import Float32Array
 from PIL import Image
-
-from .array_types import FloatArray
 
 
 @dataclass(frozen=True, eq=False)
@@ -16,7 +15,7 @@ class PromptDepth:
 
     Attributes
     ----------
-    meters : FloatArray
+    meters : Float32Array
         Distances in meters with shape (height, width).
 
     Raises
@@ -25,7 +24,7 @@ class PromptDepth:
         If ``meters`` is not a non-empty 2-D array, holds non-finite or negative values, or is constant.
     """
 
-    meters: FloatArray
+    meters: Float32Array
 
     def __post_init__(self) -> None:
         if self.meters.ndim != 2 or self.meters.size == 0:
