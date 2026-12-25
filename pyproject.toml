@@ -23,7 +23,7 @@ dependencies = [
     "torchvision",
     "transformers>=5.20,<6",
     "pyyaml",
-    "array-type @ git+https://github.com/ry-yoshida-dev/ArrayType.git@9000dfb88da405c2bff976895afdfff6a76096b4",
+    "array-type @ git+https://github.com/ry-yoshida-dev/ArrayType.git@main",
 ]
 
 [project.scripts]
