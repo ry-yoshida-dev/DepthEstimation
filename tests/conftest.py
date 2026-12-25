@@ -31,9 +31,9 @@ def tiny_depth_anything_directory(tmp_path_factory: pytest.TempPathFactory) -> P
         num_hidden_layers=4,
         num_attention_heads=2,
         mlp_ratio=2,
-        out_features=["stage1", "stage2", "stage3", "stage4"],
         reshape_hidden_states=False,
     )
+    backbone_config.out_features = ["stage1", "stage2", "stage3", "stage4"]
     DepthAnythingForDepthEstimation(
         DepthAnythingConfig(
             backbone_config=backbone_config,
