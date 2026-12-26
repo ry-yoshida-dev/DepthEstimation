@@ -23,7 +23,7 @@ dependencies = [
     "torchvision",
     "transformers>=5.20,<6",
     "pyyaml",
-    "array-type @ git+https://github.com/ry-yoshida-dev/ArrayType.git@9000dfb88da405c2bff976895afdfff6a76096b4",
+    "array-type>=0.1.0",
 ]
 
 [project.scripts]
@@ -78,3 +78,12 @@ convention = "numpy"
 
 [tool.uv]
 exclude-newer = "7 days"
+exclude-newer-package = {array-type = false}
+
+[[tool.uv.index]]
+name = "ry-yoshida-dev"
+url = "https://ry-yoshida-dev.github.io/python-index/simple/"
+explicit = true
+
+[tool.uv.sources]
+array-type = {index = "ry-yoshida-dev"}
