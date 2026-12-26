@@ -37,7 +37,9 @@ class BrightnessDepthModel(torch.nn.Module):
         self.received_inputs.append(inputs)
         batch_size, _, height, width = pixel_values.shape
         brightness: torch.Tensor = pixel_values.mean(dim=(1, 2, 3)).view(batch_size, 1, 1) + 10.0
-        output: DepthEstimatorOutput = DepthEstimatorOutput(predicted_depth=brightness.expand(-1, height, width))
+        output: DepthEstimatorOutput = DepthEstimatorOutput(
+            predicted_depth=cast(torch.FloatTensor, brightness.expand(-1, height, width))
+        )
         if self.field_of_view is not None:
             output["field_of_view"] = torch.full((batch_size,), self.field_of_view, dtype=pixel_values.dtype)
         return output

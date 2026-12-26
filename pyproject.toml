@@ -23,7 +23,7 @@ dependencies = [
     "torchvision",
     "transformers>=5.20,<6",
     "pyyaml",
-    "array-type @ git+https://github.com/ry-yoshida-dev/ArrayType.git@v0.1.0",
+    "array-type>=0.1.0",
 ]
 
 [project.scripts]
@@ -48,8 +48,8 @@ pythonpath = ["src"]
 markers = ["pretrained: downloads real model weights; run with --run-pretrained"]
 
 [tool.mypy]
-files = ["src", "tests", "examples"]
 strict = true
+files = ["src", "tests", "examples"]
 mypy_path = "src"
 untyped_calls_exclude = ["transformers"]
 
@@ -84,3 +84,6 @@ exclude-newer-package = {array-type = false}
 [[tool.uv.index]]
 name = "ry-yoshida-dev"
 url = "https://ry-yoshida-dev.github.io/python-index/simple/"
+
+[tool.uv.sources]
+array-type = {index = "ry-yoshida-dev"}
