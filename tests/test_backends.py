@@ -14,6 +14,7 @@ from transformers import (
     ZoeDepthImageProcessor,
 )
 from transformers.modeling_outputs import DepthEstimatorOutput
+from transformers.models.auto.modeling_auto import MODEL_FOR_DEPTH_ESTIMATION_MAPPING_NAMES
 
 from depth_estimation import DepthBackend, DepthKind, DepthMap, Device, EstimatorSettings, Precision, PromptDepth
 from depth_estimation.backends.checkpoint_config import CheckpointConfig
@@ -211,6 +212,11 @@ def test_depth_pro_needs_the_field_of_view_head(is_field_of_view_estimated: bool
     else:
         with pytest.raises(ValueError, match="no field of view head"):
             config.validate(settings)
+
+
+@pytest.mark.parametrize("backend", list(DepthBackend))
+def test_model_class_is_the_one_transformers_picks_for_the_model_type(backend: DepthBackend) -> None:
+    assert DepthGraph.model_class(backend).__name__ == MODEL_FOR_DEPTH_ESTIMATION_MAPPING_NAMES[backend.value]
 
 
 def test_pickle_only_checkpoint_is_refused(tiny_depth_anything_directory: Path, tmp_path: Path) -> None:

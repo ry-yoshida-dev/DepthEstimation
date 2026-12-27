@@ -1,11 +1,12 @@
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, cast
 
 import torch
 from array_type import Float32Array
 from inference_engine import GraphRuntime, RuntimeKind, TorchGraphRuntime, TorchRuntime
+from model_loader.transformers import TransformersLoader
 from PIL import Image
 from transformers.modeling_outputs import DepthEstimatorOutput
 
@@ -14,7 +15,6 @@ from ..options import DepthBackend
 from ..prompt import PromptDepth
 from ..result import DepthMap
 from ..settings import EstimatorSettings
-from .checkpoint import DepthCheckpoint
 from .checkpoint_config import CheckpointConfig
 from .export import DepthExportManifest
 from .graph import DepthGraph
@@ -56,13 +56,13 @@ class TransformersDepthEstimator(DepthEstimator):
             If the checkpoint or export cannot be found, or the checkpoint has no safetensors weights.
         """
         super().__init__(settings)
-        checkpoint: DepthCheckpoint = DepthCheckpoint(settings.weights_path)
         if settings.runtime is RuntimeKind.PYTORCH:
             runtime: TorchRuntime = TorchRuntime(settings.device, settings.precision)
-            CheckpointConfig.read(settings.weights_path).validate(settings)
-            self._processor: DepthProcessor = checkpoint.load_processor()
+            loader: TransformersLoader = settings.checkpoint_loader()
+            CheckpointConfig.read(loader).validate(settings)
+            self._processor: DepthProcessor = cast(DepthProcessor, loader.load_image_processor())
             self._graph: GraphRuntime = TorchGraphRuntime(
-                DepthGraph(checkpoint.load_model(), settings.backend),
+                DepthGraph(loader.load_model(DepthGraph.model_class(settings.backend)), settings.backend),
                 runtime,
                 DepthGraph.input_names(settings.backend),
                 DepthGraph.output_names(settings.backend),
@@ -71,7 +71,7 @@ class TransformersDepthEstimator(DepthEstimator):
             directory: Path = Path(settings.weights_path)
             manifest: DepthExportManifest = DepthExportManifest.read(directory)
             manifest.validate(settings)
-            self._processor = checkpoint.load_processor()
+            self._processor = cast(DepthProcessor, settings.checkpoint_loader().load_image_processor())
             self._graph = settings.open_graph(directory, manifest.estimator)
 
     def _estimate_mini_batch(

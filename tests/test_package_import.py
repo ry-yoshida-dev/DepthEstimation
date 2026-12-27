@@ -5,6 +5,8 @@ LAZY_MODULES: tuple[str, ...] = (
     "torch",
     "cv2",
     "transformers",
+    "model_loader",
+    "hugging_face_account",
     "onnxruntime",
     "tritonclient",
     "depth_estimation.backends.transformers",
