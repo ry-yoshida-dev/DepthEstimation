@@ -1,10 +1,8 @@
 from pathlib import Path
 from typing import ClassVar, cast
 
-import torch
-from inference_engine import GraphExporter, GraphExportSettings
+from inference_engine import OnnxCheckpointExporter, OnnxExportSettings
 from model_loader.transformers import TransformersLoader
-from PIL import Image
 from transformers import PreTrainedModel
 
 from ...options import DepthBackend
@@ -12,9 +10,8 @@ from ...settings import EstimatorSettings
 from ..checkpoint_config import CheckpointConfig
 from ..graph import DepthGraph
 from ..processor import DepthProcessor
-from ..tensor_name import DepthTensorName
-from .image_axis import DepthImageAxis
 from .manifest import DepthExportManifest
+from .source import DepthExportSource
 from .symbolic_size import SymbolicSize
 
 
@@ -42,13 +39,9 @@ class DepthExporter:
             DepthBackend.TIPSV2_DPT,
         }
     )
-    PROBE_IMAGE_SIZES: ClassVar[tuple[tuple[int, int], ...]] = ((96, 64), (64, 96))
-    PROMPT_DEPTH_SHAPE: ClassVar[tuple[int, int]] = (24, 32)
-    BATCH_SIZE: ClassVar[int] = 2
-    ESTIMATOR_ROLE: ClassVar[str] = "estimator"
 
     def export(
-        self, settings: EstimatorSettings, directory: Path, export_settings: GraphExportSettings | None = None
+        self, settings: EstimatorSettings, directory: Path, export_settings: OnnxExportSettings | None = None
     ) -> DepthExportManifest:
         """
         Export the graph of the checkpoint of ``settings``.
@@ -62,7 +55,7 @@ class DepthExporter:
         directory : Path
             Directory to write; created when missing. A Triton model repository goes into its
             ``DepthExportManifest.TRITON_REPOSITORY_DIRECTORY``.
-        export_settings : GraphExportSettings | None
+        export_settings : OnnxExportSettings | None
             Runtime to export for, with the names and serving options of Triton models; None exports for ONNX Runtime.
 
         Returns
@@ -92,56 +85,8 @@ class DepthExporter:
         model: PreTrainedModel = loader.load_model(DepthGraph.model_class(settings.backend)).float()
         # The fused attention of PyTorch cannot be decomposed for ONNX with the position bias of BEiT.
         model.set_attn_implementation("eager")
-        graphs: GraphExporter = (GraphExportSettings() if export_settings is None else export_settings).exporter(
-            directory, settings.weights_path
-        )
-        example_inputs: dict[str, torch.Tensor] = self._example_inputs(processor, settings.backend)
+        exporter: OnnxCheckpointExporter = (
+            OnnxExportSettings() if export_settings is None else export_settings
+        ).exporter(directory, settings.weights_path)
         with SymbolicSize.kept_open(model, settings.backend):
-            estimator: str = graphs.export(
-                self.ESTIMATOR_ROLE,
-                DepthGraph(model, settings.backend),
-                example_inputs,
-                DepthGraph.output_names(settings.backend),
-                self._dynamic_axes(processor, example_inputs),
-            )
-        processor.save_pretrained(directory)
-        manifest: DepthExportManifest = DepthExportManifest(
-            backend=settings.backend,
-            depth_kind=settings.depth_kind,
-            source_weights=settings.weights_path,
-            runtime=graphs.runtime,
-            estimator=estimator,
-        )
-        manifest.write(directory)
-        return manifest
-
-    @classmethod
-    def _example_inputs(cls, processor: DepthProcessor, backend: DepthBackend) -> dict[str, torch.Tensor]:
-        inputs: dict[str, torch.Tensor] = {
-            DepthTensorName.PIXEL_VALUES.value: torch.stack(
-                [cls._pixels(processor, cls.PROBE_IMAGE_SIZES[0])] * cls.BATCH_SIZE
-            )
-        }
-        if backend.is_prompt_depth_required:
-            inputs[DepthTensorName.PROMPT_DEPTH.value] = torch.ones(cls.BATCH_SIZE, 1, *cls.PROMPT_DEPTH_SHAPE)
-        return inputs
-
-    @classmethod
-    def _dynamic_axes(
-        cls, processor: DepthProcessor, example_inputs: dict[str, torch.Tensor]
-    ) -> dict[str, dict[int, str]]:
-        input_shapes: set[torch.Size] = {cls._pixels(processor, size).shape for size in cls.PROBE_IMAGE_SIZES}
-        open_axes: dict[str, list[DepthImageAxis]] = {name: list(DepthImageAxis) for name in example_inputs}
-        if len(input_shapes) == 1:
-            open_axes[DepthTensorName.PIXEL_VALUES.value] = [DepthImageAxis.BATCH]
-        return {
-            name: {
-                axis.value: axis.name.lower() if axis is DepthImageAxis.BATCH else f"{name}_{axis.name.lower()}"
-                for axis in axes
-            }
-            for name, axes in open_axes.items()
-        }
-
-    @staticmethod
-    def _pixels(processor: DepthProcessor, size: tuple[int, int]) -> torch.Tensor:
-        return processor(images=[Image.new("RGB", size)])[DepthTensorName.PIXEL_VALUES.value][0]
+            return exporter.export_checkpoint(DepthExportSource(settings, model, processor))

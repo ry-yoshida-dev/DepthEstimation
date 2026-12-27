@@ -5,7 +5,7 @@ from typing import ClassVar, cast
 
 import torch
 from array_type import Float32Array
-from inference_engine import GraphRuntime, RuntimeKind, TorchGraphRuntime, TorchRuntime
+from inference_engine import ModelRuntime, RuntimeKind, TorchModelRuntime, TorchRuntime
 from model_loader.transformers import TransformersLoader
 from PIL import Image
 from transformers.modeling_outputs import DepthEstimatorOutput
@@ -26,7 +26,7 @@ class TransformersDepthEstimator(DepthEstimator):
     """
     Depth estimator backed by a ``transformers`` depth estimation model, or its export, and its image processor.
 
-    The processor prepares the images and turns raw outputs into depth, and a ``GraphRuntime`` (PyTorch, ONNX Runtime
+    The processor prepares the images and turns raw outputs into depth, and a ``ModelRuntime`` (PyTorch, ONNX Runtime
     or Triton) runs the ``DepthGraph`` between them, so every runtime shares this path. Processors keep the aspect
     ratio, so images of one mini-batch may reach the model at different sizes. Images whose model inputs have the same
     shape share one forward pass; depth maps are returned in input order at the size of their image.
@@ -61,7 +61,7 @@ class TransformersDepthEstimator(DepthEstimator):
             loader: TransformersLoader = settings.checkpoint_loader()
             CheckpointConfig.read(loader).validate(settings)
             self._processor: DepthProcessor = cast(DepthProcessor, loader.load_image_processor())
-            self._graph: GraphRuntime = TorchGraphRuntime(
+            self._graph: ModelRuntime = TorchModelRuntime(
                 DepthGraph(loader.load_model(DepthGraph.model_class(settings.backend)), settings.backend),
                 runtime,
                 DepthGraph.input_names(settings.backend),
@@ -72,7 +72,7 @@ class TransformersDepthEstimator(DepthEstimator):
             manifest: DepthExportManifest = DepthExportManifest.read(directory)
             manifest.validate(settings)
             self._processor = cast(DepthProcessor, settings.checkpoint_loader().load_image_processor())
-            self._graph = settings.open_graph(directory, manifest.estimator)
+            self._graph = settings.open_model(directory, manifest.estimator)
 
     def _estimate_mini_batch(
         self, images: Sequence[Image.Image], prompt_depths: Sequence[PromptDepth | None]

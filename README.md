@@ -73,7 +73,7 @@ DepthExporter().export(settings, Path("exports/v2_small"))
 estimator = replace(settings, weights_path="exports/v2_small", runtime=RuntimeKind.ONNX).build()
 ```
 
-Pass `GraphExportSettings(runtime=RuntimeKind.TRITON)` of
+Pass `OnnxExportSettings(runtime=RuntimeKind.TRITON)` of
 [InferenceEngine](https://github.com/ry-yoshida-dev/InferenceEngine) to `export` for a Triton model repository, and
 set `runtime` to `TRITON` and `triton_url` to the server. `onnx_runtime` holds the accelerator of ONNX Runtime and its
 options.

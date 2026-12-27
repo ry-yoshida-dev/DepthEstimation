@@ -28,7 +28,7 @@ dependencies = [
     "dictconfig-handler>=0.3.0",
     "hugging-face-account>=0.2.0",
     "image-container>=0.4.0",
-    "inference-engine>=0.2.0",
+    "inference-engine>=0.3.0",
     "model-loader[transformers]>=0.1.0",
 ]
 
@@ -40,8 +40,8 @@ Homepage = "https://github.com/ry-yoshida-dev/DepthEstimation"
 "Bug Tracker" = "https://github.com/ry-yoshida-dev/DepthEstimation/issues"
 
 [project.optional-dependencies]
-onnx = ["inference-engine[onnx]>=0.2.0"]
-triton = ["inference-engine[triton]>=0.2.0"]
+onnx = ["inference-engine[onnx]>=0.3.0"]
+triton = ["inference-engine[triton]>=0.3.0"]
 dev = ["depth-estimation[onnx,triton]", "pytest>=8.0", "types-PyYAML", "mypy", "basedpyright", "ruff"]
 
 [tool.setuptools.packages.find]

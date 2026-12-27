@@ -6,7 +6,7 @@ from types import ModuleType
 
 import numpy as np
 import pytest
-from inference_engine import GraphExportSettings
+from inference_engine import OnnxExportSettings
 from inference_engine.testing import InProcessTritonServer
 from PIL import Image
 from tiny_checkpoint import TinyCheckpoint
@@ -100,7 +100,7 @@ def test_triton_estimator_matches_the_pytorch_estimator(
     settings: EstimatorSettings = TinyCheckpoint.PROMPT_DEPTH_ANYTHING.settings(tmp_path / "checkpoint")
     directory: Path = tmp_path / "export"
     DepthExporter().export(
-        settings, directory, GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="prompt")
+        settings, directory, OnnxExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="prompt")
     )
     server: InProcessTritonServer = InProcessTritonServer(
         directory / DepthExportManifest.TRITON_REPOSITORY_DIRECTORY, protocol, URL

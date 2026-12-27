@@ -24,6 +24,9 @@ All notable changes are recorded here. The format follows
 - **Breaking:** `depth_estimation.backends.checkpoint_config.CheckpointConfig.read` takes a `TransformersLoader` instead
   of the weights path.
 
+- **Breaking:** `DepthExporter.export` takes the `OnnxExportSettings` of InferenceEngine 0.3.0, the new name of
+  `GraphExportSettings`. Exports made before still load.
+
 ### Removed
 
 - **Breaking:** `depth_estimation.backends.checkpoint.DepthCheckpoint`; use `EstimatorSettings.checkpoint_loader()`.

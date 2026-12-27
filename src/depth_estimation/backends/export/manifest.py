@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from pathlib import Path
 from typing import ClassVar, override
 
 from inference_engine import ExportManifest
@@ -40,7 +41,7 @@ class DepthExportManifest(ExportManifest):
     estimator: str
 
     @override
-    def recorded_graphs(self) -> dict[str, str]:
+    def recorded_models(self) -> dict[str, str]:
         """
         Name of the graph of the export.
 
@@ -73,8 +74,4 @@ class DepthExportManifest(ExportManifest):
             raise ValueError(
                 f"{settings.weights_path} outputs {self.depth_kind} depth. settings say {settings.depth_kind}."
             )
-        if self.runtime is not settings.runtime:
-            raise ValueError(
-                f"{settings.weights_path} was exported for runtime {self.runtime}, not {settings.runtime}; "
-                + "export the checkpoint again for this runtime."
-            )
+        self.check_runtime(settings.runtime, Path(settings.weights_path))

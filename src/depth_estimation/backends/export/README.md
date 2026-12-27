@@ -9,6 +9,7 @@ Export of checkpoints to an ONNX file, or to a model repository a Triton server 
 | Component | Description |
 | --------- | ----------- |
 | [exporter.py](./exporter.py) | `DepthExporter`, which writes the graph and what loading it needs. |
+| [source.py](./source.py) | `DepthExportSource`, the graph, processor and manifest of a checkpoint as `OnnxCheckpointExporter` of InferenceEngine exports them. |
 | [manifest.py](./manifest.py) | `DepthExportManifest`, the record of what was exported, checked against the settings that load it. |
 | [image_axis.py](./image_axis.py) | `DepthImageAxis`, the input axes whose length a graph may leave open. |
 | [symbolic_size.py](./symbolic_size.py) | `SymbolicSize`, which keeps the image size of Depth Anything models open while they are traced. |
@@ -20,5 +21,5 @@ settings = PresetCatalog.load(DepthBackend.DEPTH_ANYTHING, "v2_small")
 DepthExporter().export(settings, Path("exports/v2_small"))
 estimator = dataclasses.replace(settings, weights_path="exports/v2_small", runtime=RuntimeKind.ONNX).build()
 
-DepthExporter().export(settings, Path("exports/v2_small_triton"), GraphExportSettings(runtime=RuntimeKind.TRITON))
+DepthExporter().export(settings, Path("exports/v2_small_triton"), OnnxExportSettings(runtime=RuntimeKind.TRITON))
 ```

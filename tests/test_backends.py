@@ -4,7 +4,7 @@ from typing import cast
 import numpy as np
 import pytest
 import torch
-from inference_engine import TorchGraphRuntime, TorchRuntime
+from inference_engine import TorchModelRuntime, TorchRuntime
 from PIL import Image
 from tiny_checkpoint import TinyCheckpoint
 from transformers import (
@@ -61,7 +61,7 @@ def build_estimator[EstimatorT: TransformersDepthEstimator](
     model: BrightnessDepthModel = BrightnessDepthModel()
     estimator.settings = settings
     estimator._processor = cast(DepthProcessor, processor)
-    estimator._graph = TorchGraphRuntime(
+    estimator._graph = TorchModelRuntime(
         DepthGraph(model, backend),
         TorchRuntime(settings.device, settings.precision),
         DepthGraph.input_names(backend),
