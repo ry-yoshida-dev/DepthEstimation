@@ -2,6 +2,8 @@ from enum import StrEnum
 from pathlib import Path
 
 import torch
+from inference_engine import Device, RuntimeSettings
+from model_downloader import WeightsSettings
 from transformers import (
     AutoConfig,
     BeitConfig,
@@ -32,7 +34,7 @@ from transformers import (
 )
 from transformers.image_processing_utils import BaseImageProcessor
 
-from depth_estimation import DepthBackend, DepthKind, Device, EstimatorSettings
+from depth_estimation import DepthBackend, DepthKind, EstimatorSettings
 
 STAGES: list[str] = ["stage1", "stage2", "stage3", "stage4"]
 
@@ -77,10 +79,9 @@ class TinyCheckpoint(StrEnum):
         is_relative: bool = DepthKind.RELATIVE_INVERSE in self.backend.supported_depth_kinds
         return EstimatorSettings(
             backend=self.backend,
-            weights_path=str(directory),
+            weights=WeightsSettings(name=str(directory)),
             depth_kind=DepthKind.RELATIVE_INVERSE if is_relative else DepthKind.METRIC,
-            batch_size=3,
-            device=Device.CPU,
+            execution=RuntimeSettings(device=Device.CPU, batch_size=3),
         )
 
     def model(self) -> PreTrainedModel:

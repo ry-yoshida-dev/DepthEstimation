@@ -3,17 +3,19 @@ import sys
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, TextIO
+from typing import ClassVar, TextIO
 
 import numpy as np
 import yaml
+from image_container import Extention, HighBitDepth, ImageFormat, ImageIterator
+from inference_engine import Device, Precision, RuntimeKind, RuntimeSettings
+from model_downloader import WeightsSettings
 
-from ..options import DepthBackend, DepthKind, Device, Precision, RuntimeKind
-from ..result import DepthMap
-from ..settings import EstimatorSettings, PresetCatalog
-
-if TYPE_CHECKING:
-    from image_container import ImageIterator
+from ..backend import DepthBackend
+from ..estimator_loader import EstimatorLoader
+from ..presets import ESTIMATOR_PRESETS
+from ..results import DepthKind, DepthMap
+from ..settings import EstimatorSettings
 
 
 class EstimateCommand:
@@ -33,7 +35,15 @@ class EstimateCommand:
     Installed as the ``depth-estimate`` script.
     """
 
-    PRESET_SEPARATOR: ClassVar[str] = "/"
+    IMAGE_EXTENSIONS: ClassVar[tuple[Extention, ...]] = (
+        Extention.JPG,
+        Extention.JPEG,
+        Extention.PNG,
+        Extention.BMP,
+        Extention.WEBP,
+        Extention.GIF,
+        Extention.TIFF,
+    )
 
     @classmethod
     def main(cls, arguments: Sequence[str] | None = None) -> None:
@@ -69,12 +79,20 @@ class EstimateCommand:
         parser: argparse.ArgumentParser = cls._parser()
         namespace: argparse.Namespace = parser.parse_args(arguments)
         if namespace.list_presets:
-            cls._write_presets(output)
+            output.write("\n".join(ESTIMATOR_PRESETS.names()) + "\n")
             return
         if not namespace.images or namespace.output_directory is None:
             parser.error("images and --output-directory are required.")
         try:
-            images: ImageIterator = cls._images(namespace.images, namespace.recursive, warnings)
+            images: ImageIterator = ImageIterator(
+                image_format=ImageFormat.PIL,
+                paths=ImageIterator.find_paths(
+                    namespace.images, is_recursive=namespace.recursive, extensions=cls.IMAGE_EXTENSIONS
+                ),
+                high_bit_depth=HighBitDepth.RAISE,
+                is_unreadable_skipped=True,
+                warnings=warnings,
+            )
             images.check_distinct_stems(images.paths)
             settings: EstimatorSettings = cls._settings(parser, namespace)
         except (OSError, KeyError, TypeError, ValueError) as error:
@@ -82,7 +100,7 @@ class EstimateCommand:
             parser.error(str(error.args[0] if isinstance(error, KeyError) else error))
         output_directory: Path = namespace.output_directory
         output_directory.mkdir(parents=True, exist_ok=True)
-        for depth_map in settings.build().iter_estimate_images(image.to_PIL() for image in images):
+        for depth_map in EstimatorLoader.load(settings).iter_estimate_images(image.to_PIL() for image in images):
             path: Path = Path(images.pending_paths.popleft())
             np.save(output_directory / f"{path.stem}.npy", depth_map.values)
             depth_map.to_colored_image().save(output_directory / f"{path.stem}.png")
@@ -102,7 +120,7 @@ class EstimateCommand:
         parser.add_argument("--preset", help="packaged preset as backend/name, e.g. depth_anything/v2_small")
         parser.add_argument("--config", type=Path, help="YAML file in the preset format")
         parser.add_argument(
-            "--weights", help="Hugging Face Hub model id, local checkpoint or export directory; needs --backend"
+            "--weights", help="pinned name, Hub repository id, checkpoint or export directory; needs --backend"
         )
         parser.add_argument("--backend", type=DepthBackend, choices=list(DepthBackend))
         parser.add_argument("--depth-kind", type=DepthKind, choices=list(DepthKind), help="what --weights outputs")
@@ -129,11 +147,10 @@ class EstimateCommand:
             parser.error("--backend, --depth-kind and --runtime only apply to --weights.")
         settings: EstimatorSettings
         if namespace.preset is not None:
-            backend_name, _, preset_name = str(namespace.preset).partition(cls.PRESET_SEPARATOR)
-            settings = PresetCatalog.load(DepthBackend(backend_name), preset_name)
+            settings = ESTIMATOR_PRESETS.load(namespace.preset)
         elif namespace.config is not None:
             try:
-                settings = PresetCatalog.load_file(namespace.config)
+                settings = ESTIMATOR_PRESETS.load_file(namespace.config)
             except (AttributeError, yaml.YAMLError) as error:
                 # A field of the wrong type fails where the settings use it, before its type is checked.
                 parser.error(f"{namespace.config} is malformed: {error}")
@@ -142,39 +159,23 @@ class EstimateCommand:
                 parser.error("--weights needs --backend and --depth-kind.")
             settings = EstimatorSettings(
                 backend=namespace.backend,
-                weights_path=str(namespace.weights),
+                weights=WeightsSettings(name=str(namespace.weights)),
                 depth_kind=namespace.depth_kind,
-                runtime=RuntimeKind.PYTORCH if namespace.runtime is None else namespace.runtime,
+                execution=RuntimeSettings(
+                    runtime=RuntimeKind.PYTORCH if namespace.runtime is None else namespace.runtime
+                ),
             )
         if settings.backend.is_prompt_depth_required:
             raise ValueError(f"{settings.backend} needs a prompt depth per image; use the Python API.")
+        execution: RuntimeSettings = settings.execution
         return replace(
             settings,
-            batch_size=settings.batch_size if namespace.batch_size is None else namespace.batch_size,
-            device=settings.device if namespace.device is None else namespace.device,
-            precision=settings.precision if namespace.precision is None else namespace.precision,
-        )
-
-    @staticmethod
-    def _images(paths: Sequence[str], is_recursive: bool, warnings: TextIO) -> "ImageIterator":
-        # Imported here because it loads OpenCV and PyTorch, which --help and --list-presets do not need.
-        from image_container import Extention, HighBitDepth, ImageFormat, ImageIterator
-
-        directory_extensions: tuple[Extention, ...] = (
-            Extention.JPG,
-            Extention.JPEG,
-            Extention.PNG,
-            Extention.BMP,
-            Extention.WEBP,
-            Extention.GIF,
-            Extention.TIFF,
-        )
-        return ImageIterator(
-            image_format=ImageFormat.PIL,
-            paths=ImageIterator.find_paths(paths, is_recursive=is_recursive, extensions=directory_extensions),
-            high_bit_depth=HighBitDepth.RAISE,
-            is_unreadable_skipped=True,
-            warnings=warnings,
+            execution=replace(
+                execution,
+                batch_size=execution.batch_size if namespace.batch_size is None else namespace.batch_size,
+                device=execution.device if namespace.device is None else namespace.device,
+                precision=execution.precision if namespace.precision is None else namespace.precision,
+            ),
         )
 
     @staticmethod
@@ -183,12 +184,3 @@ class EstimateCommand:
             f"{path}: {depth_map.width}x{depth_map.height} {depth_map.kind} "
             + f"[{depth_map.values.min():.3f}, {depth_map.values.max():.3f}]\n"
         )
-
-    @classmethod
-    def _write_presets(cls, output: TextIO) -> None:
-        names: list[str] = [
-            f"{backend.value}{cls.PRESET_SEPARATOR}{name}"
-            for backend in DepthBackend
-            for name in PresetCatalog.names(backend)
-        ]
-        output.write("\n".join(names) + "\n")

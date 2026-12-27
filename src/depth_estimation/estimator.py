@@ -1,23 +1,30 @@
-from abc import ABC, abstractmethod
-from collections.abc import Iterable, Iterator, Sequence
+from collections import defaultdict
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from itertools import batched
-from typing import ClassVar
 
+import torch
+from image_container import HighBitDepth, PILImageContainer
+from inference_engine import ModelRuntime
+from license_kit import LicenseExpression
 from PIL import Image
+from transformers.modeling_outputs import DepthEstimatorOutput
 
-from .options import DepthBackend
+from .backend import DepthBackend
+from .loading import DepthProcessor, Prediction
 from .prompt import PromptDepth
-from .result import DepthMap
+from .results import DepthMap
 from .settings import EstimatorSettings
 
 
-class DepthEstimator(ABC):
+@dataclass(frozen=True, eq=False, kw_only=True)
+class DepthEstimator:
     """
-    Common base of every depth estimator, independent of the inference runtime.
+    Estimates the depth of images with the model of its settings, on any runtime; ``EstimatorLoader`` creates it.
 
-    Subclasses declare the ``BACKENDS`` they implement. The base owns the settings, mini-batching, RGB conversion and
-    the prompt depth rules of the backend, so a wrong call is rejected before any computation. How the model runs is
-    up to each subclass.
+    The image processor of the checkpoint prepares the images and turns raw outputs into depth. Processors keep the
+    aspect ratio, so images of one mini-batch may reach the model at different sizes; those whose model inputs have the
+    same shape share one forward pass.
 
     Images of any 8-bit mode are converted to RGB with transparency composited over white, since colors under fully
     transparent pixels are arbitrary. High bit depths are rejected, because their scale is the caller's to choose.
@@ -25,49 +32,19 @@ class DepthEstimator(ABC):
     Attributes
     ----------
     settings : EstimatorSettings
-        Backend, weights, depth kind, batching and runtime.
+        Settings the model was loaded with.
+    processor : DepthProcessor
+        Image processor of the checkpoint.
+    model : ModelRuntime
+        Model from the arrays of the processor to the raw depth.
+    license : LicenseExpression
+        License of the weights with the terms of their training datasets.
     """
 
-    BACKENDS: ClassVar[frozenset[DepthBackend]]
-
-    def __init__(self, settings: EstimatorSettings) -> None:
-        """
-        Parameters
-        ----------
-        settings : EstimatorSettings
-            Backend, weights, depth kind, batching and runtime.
-
-        Raises
-        ------
-        ValueError
-            If the settings are for a backend this class does not implement.
-        """
-        if settings.backend not in self.BACKENDS:
-            raise ValueError(
-                f"{type(self).__name__} needs settings of {sorted(backend.value for backend in self.BACKENDS)}. "
-                + f"got {settings.backend}"
-            )
-        self.settings: EstimatorSettings = settings
-
-    @abstractmethod
-    def _estimate_mini_batch(
-        self, images: Sequence[Image.Image], prompt_depths: Sequence[PromptDepth | None]
-    ) -> list[DepthMap]:
-        """
-        Estimate the depth of at most ``batch_size`` RGB images.
-
-        Parameters
-        ----------
-        images : Sequence[Image.Image]
-            RGB images of arbitrary sizes.
-        prompt_depths : Sequence[PromptDepth | None]
-            Prompt depth of each image, validated against the rules of the backend.
-
-        Returns
-        -------
-        list[DepthMap]
-            One depth map per image at the size of the image, in input order.
-        """
+    settings: EstimatorSettings
+    processor: DepthProcessor
+    model: ModelRuntime
+    license: LicenseExpression
 
     def estimate(self, image: Image.Image, prompt_depth: PromptDepth | None = None) -> DepthMap:
         """
@@ -155,7 +132,7 @@ class DepthEstimator(ABC):
         requests: Iterable[tuple[Image.Image, PromptDepth | None]] = (
             ((image, None) for image in images) if prompt_depths is None else zip(images, prompt_depths, strict=True)
         )
-        for mini_batch in batched(requests, self.settings.batch_size):
+        for mini_batch in batched(requests, self.settings.execution.batch_size):
             yield from self._estimate_mini_batch(
                 [self._to_rgb(image) for image, _ in mini_batch],
                 [prompt_depth for _, prompt_depth in mini_batch],
@@ -163,9 +140,6 @@ class DepthEstimator(ABC):
 
     @staticmethod
     def _to_rgb(image: Image.Image) -> Image.Image:
-        # Imported here because it loads OpenCV and PyTorch, which importing this package does not need.
-        from image_container import HighBitDepth, PILImageContainer
-
         return PILImageContainer.from_pil(image, high_bit_depth=HighBitDepth.RAISE).value
 
     def _validate_prompt_depth_use(self, is_prompt_depth_given: bool) -> None:
@@ -174,3 +148,54 @@ class DepthEstimator(ABC):
             raise ValueError(f"{self.settings.backend} needs a prompt depth for every image.")
         if is_prompt_depth_given and not is_required:
             raise ValueError(f"{self.settings.backend} does not accept a prompt depth.")
+
+    def _estimate_mini_batch(
+        self, images: Sequence[Image.Image], prompt_depths: Sequence[PromptDepth | None]
+    ) -> list[DepthMap]:
+        prompt_arguments: dict[str, object] = {}
+        if self.settings.backend.is_prompt_depth_required:
+            # PromptDepth holds meters already, so the default millimeter scale of the processor is replaced.
+            prompt_arguments = {
+                "prompt_depth": [prompt_depth.meters for prompt_depth in prompt_depths if prompt_depth is not None],
+                "prompt_scale_to_meter": 1.0,
+            }
+        inputs: Mapping[str, Sequence[torch.Tensor]] = self.processor(images=list(images), **prompt_arguments)
+        groups: defaultdict[tuple[torch.Size, ...], list[int]] = defaultdict(list)
+        for index in range(len(images)):
+            groups[tuple(tensors[index].shape for tensors in inputs.values())].append(index)
+        depth_maps: dict[int, DepthMap] = {}
+        for indices in groups.values():
+            depth_maps |= zip(
+                indices, self._estimate_group(inputs, indices, [images[index] for index in indices]), strict=True
+            )
+        return [depth_maps[index] for index in range(len(images))]
+
+    def _estimate_group(
+        self, inputs: Mapping[str, Sequence[torch.Tensor]], indices: Sequence[int], images: Sequence[Image.Image]
+    ) -> list[DepthMap]:
+        tensors: dict[str, torch.Tensor] = self.model.run_tensors(
+            {name: torch.stack([values[index] for index in indices]) for name, values in inputs.items()}
+        )
+        # Interpolation of the post-processing does not support half precision on every device.
+        outputs: DepthEstimatorOutput = DepthEstimatorOutput()
+        for name, tensor in tensors.items():
+            outputs[name] = tensor.float()
+        image_sizes: list[tuple[int, int]] = [(image.height, image.width) for image in images]
+        # The processor of ZoeDepth pads images against boundary artifacts and cuts the padding by their sizes.
+        padding_arguments: dict[str, object] = (
+            {"source_sizes": image_sizes} if self.settings.backend is DepthBackend.ZOEDEPTH else {}
+        )
+        predictions: list[Prediction] = self.processor.post_process_depth_estimation(
+            outputs, target_sizes=image_sizes, **padding_arguments
+        )
+        return [self._to_depth_map(prediction, image) for prediction, image in zip(predictions, images, strict=True)]
+
+    def _to_depth_map(self, prediction: Prediction, image: Image.Image) -> DepthMap:
+        field_of_view: torch.Tensor | None = prediction.get("field_of_view")
+        focal_length: torch.Tensor | None = prediction.get("focal_length")
+        return DepthMap(
+            values=prediction["predicted_depth"].reshape(image.height, image.width).float().cpu().numpy(),
+            kind=self.settings.depth_kind,
+            focal_length_pixels=None if focal_length is None else float(focal_length),
+            field_of_view_degrees=None if field_of_view is None else float(field_of_view),
+        )

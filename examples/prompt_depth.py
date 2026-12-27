@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
-from depth_estimation import DepthBackend, DepthEstimator, DepthMap, PresetCatalog, PromptDepth
+from depth_estimation import ESTIMATOR_PRESETS, DepthMap, EstimatorLoader, EstimatorSettings, PromptDepth
 
 
 def main() -> None:
@@ -27,13 +27,13 @@ def main() -> None:
     parser.add_argument("depth_image", type=Path)
     parser.add_argument("output_stem", type=Path)
     parser.add_argument("--meters-per-unit", type=float, default=0.001)
-    parser.add_argument("--preset", default="small", choices=PresetCatalog.names(DepthBackend.PROMPT_DEPTH_ANYTHING))
+    parser.add_argument("--preset", default="prompt_depth_anything/small")
     arguments: argparse.Namespace = parser.parse_args()
 
     with Image.open(arguments.image) as image, Image.open(arguments.depth_image) as depth_image:
         prompt_depth: PromptDepth = PromptDepth.from_image(depth_image, arguments.meters_per_unit)
-        estimator: DepthEstimator = PresetCatalog.load(DepthBackend.PROMPT_DEPTH_ANYTHING, arguments.preset).build()
-        depth_map: DepthMap = estimator.estimate(ImageOps.exif_transpose(image), prompt_depth)
+        settings: EstimatorSettings = ESTIMATOR_PRESETS.load(arguments.preset)
+        depth_map: DepthMap = EstimatorLoader.load(settings).estimate(ImageOps.exif_transpose(image), prompt_depth)
 
     output_stem: Path = arguments.output_stem
     np.save(output_stem.with_suffix(".npy"), depth_map.values)

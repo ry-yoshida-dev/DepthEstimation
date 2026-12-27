@@ -5,7 +5,7 @@
 `depth_estimation` puts publicly available monocular depth models behind one interface, so models are swapped and
 compared by changing configuration only. A `DepthEstimator` is built from YAML presets and returns a `DepthMap` at the
 size of the source image, stating whether its values are metric (meters) or relative inverse depth. Models run on
-PyTorch, or, [exported](src/depth_estimation/backends/export/README.md), on ONNX Runtime or a Triton server.
+PyTorch, or, [exported](src/depth_estimation/export/README.md), on ONNX Runtime or a Triton server.
 
 | Backend | Models | Depth kind | Output beyond depth | Presets |
 | ------- | ------ | ---------- | ------------------- | ------- |
@@ -32,9 +32,9 @@ pip install .
 ```python
 from PIL import Image
 
-from depth_estimation import DepthBackend, DepthMap, PresetCatalog
+from depth_estimation import ESTIMATOR_PRESETS, DepthMap, EstimatorLoader
 
-estimator = PresetCatalog.load(DepthBackend.DEPTH_ANYTHING, "v2_metric_indoor_small").build()
+estimator = EstimatorLoader.load(ESTIMATOR_PRESETS.load("depth_anything/v2_metric_indoor_small"))
 
 depth_map: DepthMap = estimator.estimate(Image.open("room.jpg"))
 print(depth_map.kind, depth_map.values.min(), depth_map.values.max())
@@ -44,7 +44,7 @@ depth_map.to_colored_image().save("room_depth.png")
 Depth Pro also estimates the camera:
 
 ```python
-depth_map = PresetCatalog.load(DepthBackend.DEPTH_PRO, "base").build().estimate(image)
+depth_map = EstimatorLoader.load(ESTIMATOR_PRESETS.load("depth_pro/base")).estimate(image)
 print(depth_map.values.mean(), depth_map.focal_length_pixels, depth_map.field_of_view_degrees)
 ```
 
@@ -54,8 +54,28 @@ Prompt Depth Anything takes its metric scale from a low-resolution depth image, 
 from depth_estimation import PromptDepth
 
 prompt_depth = PromptDepth.from_image(Image.open("arkit_depth.png"), meters_per_unit=0.001)
-estimator = PresetCatalog.load(DepthBackend.PROMPT_DEPTH_ANYTHING, "small").build()
+estimator = EstimatorLoader.load(ESTIMATOR_PRESETS.load("prompt_depth_anything/small"))
 depth_map = estimator.estimate(image, prompt_depth)
+```
+
+Refuse weights a commercial product may not use, before they are downloaded; `estimator.license` is the license of the
+loaded weights:
+
+```python
+from license_kit import IntendedUse, UsePolicy
+from model_downloader import ModelDownloader
+
+use = IntendedUse(
+    is_commercial=True,
+    is_research_only=False,
+    is_used_for_ai_training=False,
+    is_modified=False,
+    is_combined=True,
+    is_redistributed=False,
+    is_offered_over_network=True,
+)
+downloader = ModelDownloader(use_policy=UsePolicy(intended_use=use))
+estimator = EstimatorLoader.load(ESTIMATOR_PRESETS.load("tipsv2_dpt/b14"), downloader)
 ```
 
 Export a checkpoint, and run the export with ONNX Runtime; every backend except `zoedepth` and `depth_pro` can be
@@ -65,18 +85,25 @@ exported:
 from dataclasses import replace
 from pathlib import Path
 
-from depth_estimation import RuntimeKind
-from depth_estimation.backends.export import DepthExporter
+from inference_engine import RuntimeKind, RuntimeSettings
+from model_downloader import WeightsSettings
 
-settings = PresetCatalog.load(DepthBackend.DEPTH_ANYTHING, "v2_small")
+from depth_estimation import DepthExporter
+
+settings = ESTIMATOR_PRESETS.load("depth_anything/v2_small")
 DepthExporter().export(settings, Path("exports/v2_small"))
-estimator = replace(settings, weights_path="exports/v2_small", runtime=RuntimeKind.ONNX).build()
+exported = replace(
+    settings,
+    weights=WeightsSettings(name="exports/v2_small"),
+    execution=RuntimeSettings(runtime=RuntimeKind.ONNX),
+)
+estimator = EstimatorLoader.load(exported)
 ```
 
-Pass `GraphExportSettings(runtime=RuntimeKind.TRITON)` of
+Pass `OnnxExportSettings(runtime=RuntimeKind.TRITON)` of
 [InferenceEngine](https://github.com/ry-yoshida-dev/InferenceEngine) to `export` for a Triton model repository, and
-set `runtime` to `TRITON` and `triton_url` to the server. `onnx_runtime` holds the accelerator of ONNX Runtime and its
-options.
+set `runtime` of `execution` to `TRITON` and its `triton_url` to the server. Its `onnx_runtime` holds the accelerator
+of ONNX Runtime and its options.
 
 From the command line, each image gets `<stem>.npy` with its raw values and `<stem>.png` with a colored rendering:
 

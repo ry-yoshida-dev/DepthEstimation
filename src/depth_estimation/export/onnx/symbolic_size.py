@@ -6,7 +6,7 @@ from typing import ClassVar
 
 import torch
 
-from ...options import DepthBackend
+from ...backend import DepthBackend
 
 
 class SymbolicSize:
@@ -14,9 +14,9 @@ class SymbolicSize:
     Keeps the image size open while a model is traced, for the families whose code would fix it.
 
     Depth Anything and Prompt Depth Anything cast the size of their output, computed from that of the input, to a
-    Python integer, and tracing then fixes the graph to the size of the example. ``torch.sym_int`` is the cast that
-    leaves a traced size open and is ``int`` for every other value, so it stands in for the cast of the ``transformers``
-    module of the model during the trace.
+    Python integer, and tracing then fixes the exported model to the size of the example. ``torch.sym_int`` is the
+    cast that leaves a traced size open and is ``int`` for every other value, so it stands in for the cast of the
+    ``transformers`` module of the model during the trace.
     """
 
     CASTS: ClassVar[dict[DepthBackend, str]] = {

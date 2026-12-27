@@ -26,9 +26,10 @@ dependencies = [
     "array-type>=0.1.0",
     "dataclass-initializer>=0.2.0",
     "dictconfig-handler>=0.3.0",
-    "hugging-face-account>=0.2.0",
     "image-container>=0.4.0",
-    "inference-engine>=0.2.0",
+    "inference-engine>=0.4.0",
+    "license-kit>=0.4.0",
+    "model-downloader>=0.4.0",
     "model-loader[transformers]>=0.1.0",
 ]
 
@@ -40,8 +41,8 @@ Homepage = "https://github.com/ry-yoshida-dev/DepthEstimation"
 "Bug Tracker" = "https://github.com/ry-yoshida-dev/DepthEstimation/issues"
 
 [project.optional-dependencies]
-onnx = ["inference-engine[onnx]>=0.2.0"]
-triton = ["inference-engine[triton]>=0.2.0"]
+onnx = ["inference-engine[onnx]>=0.4.0"]
+triton = ["inference-engine[triton]>=0.4.0"]
 dev = ["depth-estimation[onnx,triton]", "pytest>=8.0", "types-PyYAML", "mypy", "basedpyright", "ruff"]
 
 [tool.setuptools.packages.find]
@@ -87,7 +88,7 @@ convention = "numpy"
 
 [tool.uv]
 exclude-newer = "7 days"
-exclude-newer-package = {array-type = false, array-utility = false, dataclass-initializer = false, dictconfig-handler = false, hugging-face-account = false, image-container = false, inference-engine = false, model-loader = false}
+exclude-newer-package = {array-type = false, array-utility = false, dataclass-initializer = false, dictconfig-handler = false, file-downloader = false, hugging-face-account = false, image-container = false, inference-engine = false, license-kit = false, model-downloader = false, model-loader = false}
 
 [[tool.uv.index]]
 name = "ry-yoshida-dev"
@@ -97,7 +98,8 @@ url = "https://ry-yoshida-dev.github.io/python-index/simple/"
 array-type = {index = "ry-yoshida-dev"}
 dataclass-initializer = {index = "ry-yoshida-dev"}
 dictconfig-handler = {index = "ry-yoshida-dev"}
-hugging-face-account = {index = "ry-yoshida-dev"}
 image-container = {index = "ry-yoshida-dev"}
 inference-engine = {index = "ry-yoshida-dev"}
+license-kit = {index = "ry-yoshida-dev"}
+model-downloader = {index = "ry-yoshida-dev"}
 model-loader = {index = "ry-yoshida-dev"}

@@ -1,10 +1,13 @@
 import io
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, cast
 
 import numpy as np
 import pytest
+from inference_engine import Device, ModelRuntime, Precision, RuntimeKind, RuntimeSettings
+from license_kit import UNDECLARED_LICENSE
+from model_downloader import WeightsSettings
 from PIL import Image
 
 from depth_estimation import (
@@ -12,15 +15,15 @@ from depth_estimation import (
     DepthEstimator,
     DepthKind,
     DepthMap,
+    EstimatorLoader,
     EstimatorSettings,
     PromptDepth,
-    RuntimeKind,
 )
 from depth_estimation.cli import EstimateCommand
+from depth_estimation.loading import DepthProcessor
 
 
 class StubEstimator(DepthEstimator):
-    BACKENDS: ClassVar[frozenset[DepthBackend]] = frozenset(DepthBackend)
     received_settings: ClassVar[list[EstimatorSettings]] = []
 
     def _estimate_mini_batch(
@@ -36,13 +39,18 @@ class StubEstimator(DepthEstimator):
 
 
 @pytest.fixture(autouse=True)
-def stub_build(monkeypatch: pytest.MonkeyPatch) -> None:
-    def build(settings: EstimatorSettings) -> DepthEstimator:
+def stub_load(monkeypatch: pytest.MonkeyPatch) -> None:
+    def load(settings: EstimatorSettings) -> DepthEstimator:
         StubEstimator.received_settings.append(settings)
-        return StubEstimator(settings)
+        return StubEstimator(
+            settings=settings,
+            processor=cast(DepthProcessor, None),
+            model=cast(ModelRuntime, None),
+            license=UNDECLARED_LICENSE,
+        )
 
     StubEstimator.received_settings.clear()
-    monkeypatch.setattr(EstimatorSettings, "build", build)
+    monkeypatch.setattr(EstimatorLoader, "load", load)
 
 
 def write_images(directory: Path, names: Iterable[str]) -> None:
@@ -109,20 +117,25 @@ def test_overrides_reach_the_settings(tmp_path: Path) -> None:
         tmp_path / "out",
     )
     settings: EstimatorSettings = StubEstimator.received_settings[0]
-    assert (settings.weights_path, settings.batch_size, settings.depth_kind) == ("some/model", 3, DepthKind.METRIC)
+    assert settings == EstimatorSettings(
+        backend=DepthBackend.DPT,
+        weights=WeightsSettings(name="some/model"),
+        depth_kind=DepthKind.METRIC,
+        execution=RuntimeSettings(batch_size=3, device=Device.CPU, precision=Precision.BFLOAT16),
+    )
 
 
 def test_runtime_names_an_export(tmp_path: Path) -> None:
     write_images(tmp_path, ["a.png"])
     export: list[str] = ["--weights", "exports/glpn", "--backend", "glpn", "--depth-kind", "metric"]
     run(tmp_path / "a.png", *export, "--runtime", "onnx", "--output-directory", tmp_path / "out")
-    assert StubEstimator.received_settings[0].runtime is RuntimeKind.ONNX
+    assert StubEstimator.received_settings[0].execution.runtime is RuntimeKind.ONNX
 
 
 def test_config_file_is_read(tmp_path: Path) -> None:
     write_images(tmp_path, ["a.png"])
     config: Path = tmp_path / "settings.yaml"
-    config.write_text("estimator:\n  backend: glpn\n  weights_path: local\n  depth_kind: metric\n", encoding="utf-8")
+    config.write_text("estimator:\n  backend: glpn\n  weights: {name: local}\n  depth_kind: metric\n", encoding="utf-8")
     run(tmp_path / "a.png", "--config", config, "--output-directory", tmp_path / "out")
     assert StubEstimator.received_settings[0].backend is DepthBackend.GLPN
 
@@ -130,12 +143,12 @@ def test_config_file_is_read(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("document", "message"),
     [
-        ("estimator: {backend: 1, weights_path: x, depth_kind: metric}", "is malformed"),
-        ("estimator: {backend: null, weights_path: x, depth_kind: metric}", "is malformed"),
-        ("estimator: {backend: dpt, weights_path: 1, depth_kind: metric}", "is malformed"),
+        ("estimator: {backend: 1, weights: {name: x}, depth_kind: metric}", "is malformed"),
+        ("estimator: {backend: null, weights: {name: x}, depth_kind: metric}", "is malformed"),
+        ("estimator: {backend: dpt, weights: {name: 1}, depth_kind: metric}", "is malformed"),
         ("estimator: {backend: dpt", "is malformed"),
-        ("estimator: {backend: dpt, weights_path: x}", "Missing value for field depth_kind"),
-        ("estimator: {backend: dpt, weights_path: x, depth_kind: metric, typo: 1}", "Unexpected keys"),
+        ("estimator: {backend: dpt, weights: {name: x}}", "Missing value for field depth_kind"),
+        ("estimator: {backend: dpt, weights: {name: x}, depth_kind: metric, typo: 1}", "Unexpected keys"),
         ("other: {}", "'estimator' not found"),
         ("[1]", "must hold a mapping"),
     ],
@@ -159,7 +172,7 @@ def test_malformed_config_files_are_argument_errors(
         (["--preset", "dpt/vit_large"], "required"),
         (["IMAGE", "--output-directory", "OUT"], "exactly one"),
         (["IMAGE", "--output-directory", "OUT", "--preset", "dpt/missing"], "no preset"),
-        (["IMAGE", "--output-directory", "OUT", "--preset", "unknown/x"], "not a valid DepthBackend"),
+        (["IMAGE", "--output-directory", "OUT", "--preset", "unknown/x"], "no preset"),
         (["IMAGE", "--output-directory", "OUT", "--preset", "dpt/vit_large", "--backend", "dpt"], "only apply"),
         (["IMAGE", "--output-directory", "OUT", "--preset", "dpt/vit_large", "--runtime", "onnx"], "only apply"),
         (["IMAGE", "--output-directory", "OUT", "--weights", "x"], "needs --backend"),

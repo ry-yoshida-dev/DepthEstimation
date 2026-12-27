@@ -5,7 +5,7 @@ from array_type import Float32Array, UInt8Array
 from numpy.typing import NDArray
 from PIL import Image
 
-from ..options import DepthKind
+from .kind import DepthKind
 from .turbo_colormap import TurboColormap
 
 
