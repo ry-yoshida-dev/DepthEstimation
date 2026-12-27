@@ -67,7 +67,8 @@ class DepthExporter:
         ------
         ValueError
             If the backend cannot be exported, ``execution.runtime`` is not ``PYTORCH``, the checkpoint belongs to
-        another backend or contradicts ``depth_kind``, or the Triton model name is not a valid directory name. OSError
+            another backend or contradicts ``depth_kind``, or the Triton model name is not a valid directory name.
+        OSError
             If the checkpoint cannot be found or has no safetensors weights.
         ModuleNotFoundError
             If ``onnx`` or ``onnxscript`` is not installed.
