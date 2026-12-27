@@ -4,7 +4,8 @@
 
 `depth_estimation` puts publicly available monocular depth models behind one interface, so models are swapped and
 compared by changing configuration only. A `DepthEstimator` is built from YAML presets and returns a `DepthMap` at the
-size of the source image, stating whether its values are metric (meters) or relative inverse depth.
+size of the source image, stating whether its values are metric (meters) or relative inverse depth. Models run on
+PyTorch, or, [exported](src/depth_estimation/backends/export/README.md), on ONNX Runtime or a Triton server.
 
 | Backend | Models | Depth kind | Output beyond depth | Presets |
 | ------- | ------ | ---------- | ------------------- | ------- |
@@ -23,6 +24,7 @@ before using a preset in a product.
 
 ```bash
 pip install .
+# ONNX export and ONNX Runtime: .[onnx]; Triton client: .[triton]
 ```
 
 ## Usage
@@ -56,9 +58,31 @@ estimator = PresetCatalog.load(DepthBackend.PROMPT_DEPTH_ANYTHING, "small").buil
 depth_map = estimator.estimate(image, prompt_depth)
 ```
 
+Export a checkpoint, and run the export with ONNX Runtime; every backend except `zoedepth` and `depth_pro` can be
+exported:
+
+```python
+from dataclasses import replace
+from pathlib import Path
+
+from depth_estimation import RuntimeKind
+from depth_estimation.backends.export import DepthExporter
+
+settings = PresetCatalog.load(DepthBackend.DEPTH_ANYTHING, "v2_small")
+DepthExporter().export(settings, Path("exports/v2_small"))
+estimator = replace(settings, weights_path="exports/v2_small", runtime=RuntimeKind.ONNX).build()
+```
+
+Pass `GraphExportSettings(runtime=RuntimeKind.TRITON)` of
+[InferenceEngine](https://github.com/ry-yoshida-dev/InferenceEngine) to `export` for a Triton model repository, and
+set `runtime` to `TRITON` and `triton_url` to the server. `onnx_runtime` holds the accelerator of ONNX Runtime and its
+options.
+
 From the command line, each image gets `<stem>.npy` with its raw values and `<stem>.png` with a colored rendering:
 
 ```bash
 depth-estimate --list-presets
 depth-estimate images/ --preset depth_anything/v2_small --output-directory depth/
+depth-estimate images/ --weights exports/v2_small --backend depth_anything --depth-kind relative_inverse \
+    --runtime onnx --output-directory depth/
 ```

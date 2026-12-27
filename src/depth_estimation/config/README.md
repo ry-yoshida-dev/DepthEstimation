@@ -3,7 +3,7 @@
 ## Overview
 
 Ready-made YAML presets, one folder per `DepthBackend` value, whose `estimator` section maps onto the fields of
-[`EstimatorSettings`](../settings/core.py). Licenses are those stated on each model card when the preset was added; the
+[`EstimatorSettings`](../settings/estimator.py). Licenses are those stated on each model card when the preset was added; the
 model card remains authoritative, and "Not stated" checkpoints may still be non-commercial.
 
 ## Components
@@ -28,6 +28,8 @@ model card remains authoritative, and "Not stated" checkpoints may still be non-
 
 ## Examples
 
+Fields left out take their defaults; the presets write every one, so that a Hydra command line can override it.
+
 ```yaml
 estimator:
   backend: depth_anything
@@ -36,4 +38,5 @@ estimator:
   batch_size: 8
   device: auto
   precision: float32
+  runtime: pytorch
 ```

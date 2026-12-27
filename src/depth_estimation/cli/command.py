@@ -1,18 +1,19 @@
 import argparse
 import sys
-from collections import Counter
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import ClassVar, TextIO
+from typing import TYPE_CHECKING, ClassVar, TextIO
 
 import numpy as np
+import yaml
 
-from ..options import DepthBackend, DepthKind, Device, Precision
+from ..options import DepthBackend, DepthKind, Device, Precision, RuntimeKind
 from ..result import DepthMap
 from ..settings import EstimatorSettings, PresetCatalog
-from .image_file_stream import ImageFileStream
-from .image_files import ImageFiles
+
+if TYPE_CHECKING:
+    from image_container import ImageIterator
 
 
 class EstimateCommand:
@@ -20,11 +21,12 @@ class EstimateCommand:
     Command line estimating the depth of image files and directories.
 
     Settings come from a packaged preset (``--preset depth_anything/v2_small``), a YAML file in the preset format
-    (``--config``) or a backend, depth kind and weights (``--backend``, ``--depth-kind``, ``--weights``);
-    ``--batch-size``, ``--device`` and ``--precision`` override them. Each image gets ``<stem>.npy`` with the raw depth
-    values and ``<stem>.png`` with the depth in the Turbo colormap in the output directory. Images are read one
-    mini-batch at a time, upright as their EXIF orientation says; files that cannot be used are reported on the error
-    stream and skipped. Invalid arguments are reported before the model is loaded.
+    (``--config``) or a backend, depth kind and weights (``--backend``, ``--depth-kind``, ``--weights``, and
+    ``--runtime`` where the weights are an export); ``--batch-size``, ``--device`` and ``--precision`` override them.
+    Each image gets ``<stem>.npy`` with the raw depth values and ``<stem>.png`` with the depth in the Turbo colormap in
+    the output directory. Images are read one mini-batch at a time, upright as their EXIF orientation says; files that
+    cannot be used are reported on the error stream and skipped. Invalid arguments are reported before the model is
+    loaded.
 
     Prompt Depth Anything needs a prompt depth per image, so it is available through the Python API only.
 
@@ -72,22 +74,22 @@ class EstimateCommand:
         if not namespace.images or namespace.output_directory is None:
             parser.error("images and --output-directory are required.")
         try:
-            image_paths: list[Path] = ImageFiles.find([Path(path) for path in namespace.images], namespace.recursive)
-            cls._validate_output_names(image_paths)
+            images: ImageIterator = cls._images(namespace.images, namespace.recursive, warnings)
+            images.check_distinct_stems(images.paths)
             settings: EstimatorSettings = cls._settings(parser, namespace)
         except (OSError, KeyError, TypeError, ValueError) as error:
-            parser.error(str(error.args[0]) if error.args else repr(error))
+            # str() of a KeyError is the repr of its message.
+            parser.error(str(error.args[0] if isinstance(error, KeyError) else error))
         output_directory: Path = namespace.output_directory
         output_directory.mkdir(parents=True, exist_ok=True)
-        images: ImageFileStream = ImageFileStream(image_paths, warnings)
-        for depth_map in settings.build().iter_estimate_images(images):
-            path: Path = images.pending_paths.popleft()
+        for depth_map in settings.build().iter_estimate_images(image.to_PIL() for image in images):
+            path: Path = Path(images.pending_paths.popleft())
             np.save(output_directory / f"{path.stem}.npy", depth_map.values)
             depth_map.to_colored_image().save(output_directory / f"{path.stem}.png")
             output.write(cls._summary(path, depth_map))
             output.flush()
-        if images.skipped_paths:
-            warnings.write(f"skipped {len(images.skipped_paths)} of {len(image_paths)} image files.\n")
+        if images.skipped:
+            warnings.write(f"skipped {len(images.skipped)} of {len(images)} image files.\n")
 
     @classmethod
     def _parser(cls) -> argparse.ArgumentParser:
@@ -99,9 +101,18 @@ class EstimateCommand:
         parser.add_argument("--recursive", action="store_true", help="search sub-directories too")
         parser.add_argument("--preset", help="packaged preset as backend/name, e.g. depth_anything/v2_small")
         parser.add_argument("--config", type=Path, help="YAML file in the preset format")
-        parser.add_argument("--weights", help="Hugging Face Hub model id or local checkpoint; needs --backend")
+        parser.add_argument(
+            "--weights", help="Hugging Face Hub model id, local checkpoint or export directory; needs --backend"
+        )
         parser.add_argument("--backend", type=DepthBackend, choices=list(DepthBackend))
         parser.add_argument("--depth-kind", type=DepthKind, choices=list(DepthKind), help="what --weights outputs")
+        parser.add_argument(
+            "--runtime",
+            type=RuntimeKind,
+            choices=list(RuntimeKind),
+            help="framework running --weights; omitted is pytorch, and an export needs the one it was made for "
+            + "(the Triton server is localhost:8000, or that of --config)",
+        )
         parser.add_argument("--batch-size", type=int)
         parser.add_argument("--device", type=Device, choices=list(Device))
         parser.add_argument("--precision", type=Precision, choices=list(Precision))
@@ -113,19 +124,27 @@ class EstimateCommand:
         sources: list[object] = [namespace.preset, namespace.config, namespace.weights]
         if sum(source is not None for source in sources) != 1:
             parser.error("exactly one of --preset, --config or --weights is required.")
-        if namespace.weights is None and (namespace.backend is not None or namespace.depth_kind is not None):
-            parser.error("--backend and --depth-kind only apply to --weights.")
+        weights_options: list[object] = [namespace.backend, namespace.depth_kind, namespace.runtime]
+        if namespace.weights is None and any(option is not None for option in weights_options):
+            parser.error("--backend, --depth-kind and --runtime only apply to --weights.")
         settings: EstimatorSettings
         if namespace.preset is not None:
             backend_name, _, preset_name = str(namespace.preset).partition(cls.PRESET_SEPARATOR)
             settings = PresetCatalog.load(DepthBackend(backend_name), preset_name)
         elif namespace.config is not None:
-            settings = PresetCatalog.load_file(namespace.config)
+            try:
+                settings = PresetCatalog.load_file(namespace.config)
+            except (AttributeError, yaml.YAMLError) as error:
+                # A field of the wrong type fails where the settings use it, before its type is checked.
+                parser.error(f"{namespace.config} is malformed: {error}")
         else:
             if namespace.backend is None or namespace.depth_kind is None:
                 parser.error("--weights needs --backend and --depth-kind.")
             settings = EstimatorSettings(
-                backend=namespace.backend, weights_path=str(namespace.weights), depth_kind=namespace.depth_kind
+                backend=namespace.backend,
+                weights_path=str(namespace.weights),
+                depth_kind=namespace.depth_kind,
+                runtime=RuntimeKind.PYTORCH if namespace.runtime is None else namespace.runtime,
             )
         if settings.backend.is_prompt_depth_required:
             raise ValueError(f"{settings.backend} needs a prompt depth per image; use the Python API.")
@@ -137,11 +156,26 @@ class EstimateCommand:
         )
 
     @staticmethod
-    def _validate_output_names(image_paths: Sequence[Path]) -> None:
-        stem_counts: Counter[str] = Counter(path.stem for path in image_paths)
-        repeated_stems: list[str] = sorted(stem for stem, count in stem_counts.items() if count > 1)
-        if repeated_stems:
-            raise ValueError(f"images would overwrite each other's output, sharing the names {repeated_stems}.")
+    def _images(paths: Sequence[str], is_recursive: bool, warnings: TextIO) -> "ImageIterator":
+        # Imported here because it loads OpenCV and PyTorch, which --help and --list-presets do not need.
+        from image_container import Extention, HighBitDepth, ImageFormat, ImageIterator
+
+        directory_extensions: tuple[Extention, ...] = (
+            Extention.JPG,
+            Extention.JPEG,
+            Extention.PNG,
+            Extention.BMP,
+            Extention.WEBP,
+            Extention.GIF,
+            Extention.TIFF,
+        )
+        return ImageIterator(
+            image_format=ImageFormat.PIL,
+            paths=ImageIterator.find_paths(paths, is_recursive=is_recursive, extensions=directory_extensions),
+            high_bit_depth=HighBitDepth.RAISE,
+            is_unreadable_skipped=True,
+            warnings=warnings,
+        )
 
     @staticmethod
     def _summary(path: Path, depth_map: DepthMap) -> str:

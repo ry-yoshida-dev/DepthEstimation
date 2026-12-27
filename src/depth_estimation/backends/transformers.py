@@ -1,31 +1,35 @@
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from typing import ClassVar, cast
+from pathlib import Path
+from typing import ClassVar
 
 import torch
 from array_type import Float32Array
+from inference_engine import GraphRuntime, RuntimeKind, TorchGraphRuntime, TorchRuntime
 from PIL import Image
-from transformers import AutoImageProcessor, AutoModelForDepthEstimation
 from transformers.modeling_outputs import DepthEstimatorOutput
 
 from ..estimator import DepthEstimator
 from ..options import DepthBackend
-from ..prompt_depth import PromptDepth
+from ..prompt import PromptDepth
 from ..result import DepthMap
-from ..runtime import TorchRuntime
 from ..settings import EstimatorSettings
+from .checkpoint import DepthCheckpoint
 from .checkpoint_config import CheckpointConfig
-from .depth_processor import DepthProcessor
+from .export import DepthExportManifest
+from .graph import DepthGraph
 from .prediction import Prediction
+from .processor import DepthProcessor
 
 
 class TransformersDepthEstimator(DepthEstimator):
     """
-    Depth estimator backed by a ``transformers`` depth estimation model and its image processor.
+    Depth estimator backed by a ``transformers`` depth estimation model, or its export, and its image processor.
 
-    Processors keep the aspect ratio, so images of one mini-batch may reach the model at different sizes. Images whose
-    model inputs have the same shape share one forward pass; depth maps are returned in input order at the size of
-    their image. Only safetensors weights are loaded, since other formats can run code when unpickled.
+    The processor prepares the images and turns raw outputs into depth, and a ``GraphRuntime`` (PyTorch, ONNX Runtime
+    or Triton) runs the ``DepthGraph`` between them, so every runtime shares this path. Processors keep the aspect
+    ratio, so images of one mini-batch may reach the model at different sizes. Images whose model inputs have the same
+    shape share one forward pass; depth maps are returned in input order at the size of their image.
 
     Subclasses adapt what a family does differently: extra processor inputs and how outputs are post-processed.
     """
@@ -36,30 +40,39 @@ class TransformersDepthEstimator(DepthEstimator):
 
     def __init__(self, settings: EstimatorSettings) -> None:
         """
-        Load the image processor and model.
+        Load the image processor, and the model of the checkpoint or the graph of the export.
 
         Parameters
         ----------
         settings : EstimatorSettings
-            Checkpoint, depth kind, batching, device and precision.
+            Checkpoint or export, depth kind, batching and runtime.
 
         Raises
         ------
         ValueError
-            If the checkpoint belongs to another backend or contradicts ``depth_kind``.
+            If the checkpoint or export belongs to another backend or contradicts ``depth_kind``, the export was made
+            for another runtime, or a Depth Pro checkpoint has no field of view head.
         OSError
-            If the checkpoint cannot be found or has no safetensors weights.
+            If the checkpoint or export cannot be found, or the checkpoint has no safetensors weights.
         """
         super().__init__(settings)
-        self._runtime: TorchRuntime = TorchRuntime(settings)
-        CheckpointConfig.read(settings.weights_path).validate(settings)
-        self._processor: DepthProcessor = cast(
-            DepthProcessor, AutoImageProcessor.from_pretrained(settings.weights_path)
-        )
-        self._model: torch.nn.Module = cast(
-            torch.nn.Module, AutoModelForDepthEstimation.from_pretrained(settings.weights_path, use_safetensors=True)
-        )
-        self._runtime.prepare_model(self._model)
+        checkpoint: DepthCheckpoint = DepthCheckpoint(settings.weights_path)
+        if settings.runtime is RuntimeKind.PYTORCH:
+            runtime: TorchRuntime = TorchRuntime(settings.device, settings.precision)
+            CheckpointConfig.read(settings.weights_path).validate(settings)
+            self._processor: DepthProcessor = checkpoint.load_processor()
+            self._graph: GraphRuntime = TorchGraphRuntime(
+                DepthGraph(checkpoint.load_model(), settings.backend),
+                runtime,
+                DepthGraph.input_names(settings.backend),
+                DepthGraph.output_names(settings.backend),
+            )
+        else:
+            directory: Path = Path(settings.weights_path)
+            manifest: DepthExportManifest = DepthExportManifest.read(directory)
+            manifest.validate(settings)
+            self._processor = checkpoint.load_processor()
+            self._graph = settings.open_graph(directory, manifest.estimator)
 
     def _estimate_mini_batch(
         self, images: Sequence[Image.Image], prompt_depths: Sequence[PromptDepth | None]
@@ -80,16 +93,13 @@ class TransformersDepthEstimator(DepthEstimator):
     def _estimate_group(
         self, inputs: Mapping[str, Sequence[torch.Tensor]], indices: Sequence[int], images: Sequence[Image.Image]
     ) -> list[DepthMap]:
-        batch: dict[str, torch.Tensor] = {
-            name: self._runtime.to_model_input(torch.stack([tensors[index] for index in indices]))
-            for name, tensors in inputs.items()
-        }
-        with torch.inference_mode():
-            outputs: DepthEstimatorOutput = self._model(**batch)
+        tensors: dict[str, torch.Tensor] = self._graph.run_tensors(
+            {name: torch.stack([values[index] for index in indices]) for name, values in inputs.items()}
+        )
         # Interpolation of the post-processing does not support half precision on every device.
-        for name, value in cast(Mapping[str, object], outputs).items():
-            if isinstance(value, torch.Tensor):
-                outputs[name] = value.float()
+        outputs: DepthEstimatorOutput = DepthEstimatorOutput()
+        for name, tensor in tensors.items():
+            outputs[name] = tensor.float()
         predictions: list[Prediction] = self._post_process(outputs, [(image.height, image.width) for image in images])
         return [self._to_depth_map(prediction, image) for prediction, image in zip(predictions, images, strict=True)]
 

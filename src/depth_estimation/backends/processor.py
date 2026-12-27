@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Protocol
 
 import torch
@@ -10,7 +11,7 @@ from .prediction import Prediction
 
 class DepthProcessor(Protocol):
     """
-    The part of a ``transformers`` depth image processor the estimators use.
+    The part of a ``transformers`` depth image processor the estimators and the exporter use.
     """
 
     def __call__(self, *, images: list[Image.Image], **kwargs: object) -> Mapping[str, Sequence[torch.Tensor]]:
@@ -50,5 +51,21 @@ class DepthProcessor(Protocol):
         -------
         list[Prediction]
             Prediction of each image.
+        """
+        ...
+
+    def save_pretrained(self, save_directory: Path) -> object:
+        """
+        Save the settings of the processor, from which it is loaded again.
+
+        Parameters
+        ----------
+        save_directory : Path
+            Existing directory to write to.
+
+        Returns
+        -------
+        object
+            The written files, which nothing here needs.
         """
         ...

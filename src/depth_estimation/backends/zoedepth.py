@@ -4,8 +4,8 @@ from typing import ClassVar
 from transformers.modeling_outputs import DepthEstimatorOutput
 
 from ..options import DepthBackend
-from .core import TransformersDepthEstimator
 from .prediction import Prediction
+from .transformers import TransformersDepthEstimator
 
 
 class ZoeDepthEstimator(TransformersDepthEstimator):

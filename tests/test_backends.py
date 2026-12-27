@@ -4,7 +4,9 @@ from typing import cast
 import numpy as np
 import pytest
 import torch
+from inference_engine import TorchGraphRuntime, TorchRuntime
 from PIL import Image
+from tiny_checkpoint import TinyCheckpoint
 from transformers import (
     DepthProImageProcessor,
     DPTImageProcessor,
@@ -15,12 +17,12 @@ from transformers.modeling_outputs import DepthEstimatorOutput
 
 from depth_estimation import DepthBackend, DepthKind, DepthMap, Device, EstimatorSettings, Precision, PromptDepth
 from depth_estimation.backends.checkpoint_config import CheckpointConfig
-from depth_estimation.backends.core import TransformersDepthEstimator
 from depth_estimation.backends.depth_pro import DepthProEstimator
-from depth_estimation.backends.depth_processor import DepthProcessor
+from depth_estimation.backends.graph import DepthGraph
+from depth_estimation.backends.processor import DepthProcessor
 from depth_estimation.backends.prompt_depth_anything import PromptDepthAnythingEstimator
+from depth_estimation.backends.transformers import TransformersDepthEstimator
 from depth_estimation.backends.zoedepth import ZoeDepthEstimator
-from depth_estimation.runtime import TorchRuntime
 
 
 class BrightnessDepthModel(torch.nn.Module):
@@ -57,9 +59,13 @@ def build_estimator[EstimatorT: TransformersDepthEstimator](
     estimator: EstimatorT = object.__new__(estimator_type)
     model: BrightnessDepthModel = BrightnessDepthModel()
     estimator.settings = settings
-    estimator._runtime = TorchRuntime(settings)
     estimator._processor = cast(DepthProcessor, processor)
-    estimator._model = model
+    estimator._graph = TorchGraphRuntime(
+        DepthGraph(model, backend),
+        TorchRuntime(settings.device, settings.precision),
+        DepthGraph.input_names(backend),
+        DepthGraph.output_names(backend),
+    )
     return estimator, model
 
 
@@ -145,6 +151,19 @@ def test_real_checkpoint_loads_and_estimates_images_of_different_sizes(tiny_dept
     assert all(depth_map.kind is DepthKind.RELATIVE_INVERSE for depth_map in depth_maps)
 
 
+@pytest.mark.parametrize("checkpoint", list(TinyCheckpoint))
+def test_every_architecture_estimates_images_of_different_sizes(tmp_path: Path, checkpoint: TinyCheckpoint) -> None:
+    settings: EstimatorSettings = checkpoint.settings(tmp_path)
+    images: list[Image.Image] = [Image.new("RGB", (50, 40)), Image.new("RGB", (40, 60)), Image.new("RGB", (50, 40))]
+    prompt_depths: list[PromptDepth] = [PromptDepth(np.array([[1.0, 2.0]], dtype=np.float32)) for _ in images]
+    depth_maps: list[DepthMap] = settings.build().estimate_images(
+        images, prompt_depths if checkpoint.backend.is_prompt_depth_required else None
+    )
+    assert [depth_map.values.shape for depth_map in depth_maps] == [(40, 50), (60, 40), (40, 50)]
+    assert all(np.isfinite(depth_map.values).all() for depth_map in depth_maps)
+    np.testing.assert_allclose(depth_maps[0].values, depth_maps[2].values, rtol=1e-4, atol=1e-6)
+
+
 def test_checkpoint_of_another_backend_is_rejected(tiny_depth_anything_directory: Path) -> None:
     settings: EstimatorSettings = tiny_settings(tiny_depth_anything_directory, DepthBackend.DPT, DepthKind.METRIC)
     with pytest.raises(ValueError, match="model_type"):
@@ -178,6 +197,19 @@ def test_depth_anything_kinds(depth_estimation_type: str | None, depth_kind: Dep
         config.validate(settings)
     else:
         with pytest.raises(ValueError, match="outputs"):
+            config.validate(settings)
+
+
+@pytest.mark.parametrize("is_field_of_view_estimated", [True, False])
+def test_depth_pro_needs_the_field_of_view_head(is_field_of_view_estimated: bool) -> None:
+    config: CheckpointConfig = CheckpointConfig("depth_pro", None, is_field_of_view_estimated)
+    settings: EstimatorSettings = EstimatorSettings(
+        backend=DepthBackend.DEPTH_PRO, weights_path="stub", depth_kind=DepthKind.METRIC
+    )
+    if is_field_of_view_estimated:
+        config.validate(settings)
+    else:
+        with pytest.raises(ValueError, match="no field of view head"):
             config.validate(settings)
 
 
