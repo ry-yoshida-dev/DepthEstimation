@@ -32,7 +32,7 @@ from transformers import (
 )
 from transformers.image_processing_utils import BaseImageProcessor
 
-from depth_estimation import DepthBackend, DepthKind, Device, EstimatorSettings
+from depth_estimation import DepthBackend, DepthKind, Device, EstimatorSettings, RuntimeSettings
 
 STAGES: list[str] = ["stage1", "stage2", "stage3", "stage4"]
 
@@ -79,8 +79,7 @@ class TinyCheckpoint(StrEnum):
             backend=self.backend,
             weights_path=str(directory),
             depth_kind=DepthKind.RELATIVE_INVERSE if is_relative else DepthKind.METRIC,
-            batch_size=3,
-            device=Device.CPU,
+            execution=RuntimeSettings(batch_size=3, device=Device.CPU),
         )
 
     def model(self) -> PreTrainedModel:

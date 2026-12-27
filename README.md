@@ -70,7 +70,9 @@ from depth_estimation.backends.export import DepthExporter
 
 settings = PresetCatalog.load(DepthBackend.DEPTH_ANYTHING, "v2_small")
 DepthExporter().export(settings, Path("exports/v2_small"))
-estimator = replace(settings, weights_path="exports/v2_small", runtime=RuntimeKind.ONNX).build()
+estimator = replace(
+    settings, weights_path="exports/v2_small", execution=replace(settings.execution, runtime=RuntimeKind.ONNX)
+).build()
 ```
 
 Pass `OnnxExportSettings(runtime=RuntimeKind.TRITON)` of

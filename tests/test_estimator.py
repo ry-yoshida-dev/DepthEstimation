@@ -5,7 +5,15 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from depth_estimation import DepthBackend, DepthEstimator, DepthKind, DepthMap, EstimatorSettings, PromptDepth
+from depth_estimation import (
+    DepthBackend,
+    DepthEstimator,
+    DepthKind,
+    DepthMap,
+    EstimatorSettings,
+    PromptDepth,
+    RuntimeSettings,
+)
 
 
 class StubEstimator(DepthEstimator):
@@ -31,7 +39,12 @@ class StubEstimator(DepthEstimator):
 
 def build_estimator(backend: DepthBackend = DepthBackend.DPT, batch_size: int = 2) -> StubEstimator:
     return StubEstimator(
-        EstimatorSettings(backend=backend, weights_path="stub", depth_kind=DepthKind.METRIC, batch_size=batch_size)
+        EstimatorSettings(
+            backend=backend,
+            weights_path="stub",
+            depth_kind=DepthKind.METRIC,
+            execution=RuntimeSettings(batch_size=batch_size),
+        )
     )
 
 

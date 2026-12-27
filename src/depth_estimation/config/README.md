@@ -35,8 +35,9 @@ estimator:
   backend: depth_anything
   weights_path: depth-anything/Depth-Anything-V2-Small-hf
   depth_kind: relative_inverse
-  batch_size: 8
-  device: auto
-  precision: float32
-  runtime: pytorch
+  execution:
+    device: auto
+    precision: float32
+    batch_size: 8
+    runtime: pytorch
 ```

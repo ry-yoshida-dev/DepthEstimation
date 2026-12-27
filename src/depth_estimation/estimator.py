@@ -155,7 +155,7 @@ class DepthEstimator(ABC):
         requests: Iterable[tuple[Image.Image, PromptDepth | None]] = (
             ((image, None) for image in images) if prompt_depths is None else zip(images, prompt_depths, strict=True)
         )
-        for mini_batch in batched(requests, self.settings.batch_size):
+        for mini_batch in batched(requests, self.settings.execution.batch_size):
             yield from self._estimate_mini_batch(
                 [self._to_rgb(image) for image, _ in mini_batch],
                 [prompt_depth for _, prompt_depth in mini_batch],

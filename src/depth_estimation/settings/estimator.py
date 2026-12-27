@@ -1,6 +1,6 @@
 from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, override
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from dataclass_initializer import DataclassInitializer
 from inference_engine import RuntimeSettings
@@ -14,45 +14,40 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, kw_only=True)
-class EstimatorSettings(RuntimeSettings):
+class EstimatorSettings:
     """
     Everything needed to load and run a depth estimator, identical for every backend.
 
     The fields map one-to-one onto the ``estimator`` section of the YAML presets in this package (enums written by
-    value), read by ``from_mapping`` or ``PresetCatalog``. ``device``, ``precision``, ``runtime`` and the options of
-    ONNX Runtime and Triton are those of ``RuntimeSettings``. Depth maps are float32 with every precision.
+    value), read by ``from_mapping`` or ``PresetCatalog``. Depth maps are float32 with every precision.
 
     Attributes
     ----------
     backend : DepthBackend
         Estimator family able to load ``weights_path``.
     weights_path : str
-        Hugging Face Hub model id or local checkpoint directory, in the safetensors format; with ``runtime`` ``ONNX``
-        or ``TRITON``, the directory ``DepthExporter`` wrote.
+        Hugging Face Hub model id or local checkpoint directory, in the safetensors format; with
+        ``execution.runtime`` ``ONNX`` or ``TRITON``, the directory ``DepthExporter`` wrote.
     depth_kind : DepthKind
         What the checkpoint outputs; one of ``backend.supported_depth_kinds``.
-    batch_size : int
-        Maximum number of images per forward pass.
+    execution : RuntimeSettings
+        How the estimator runs, whatever the model: device, precision, images per forward pass, and PyTorch, ONNX
+        Runtime or Triton.
 
     Raises
     ------
     ValueError
-        If ``weights_path`` is blank, ``batch_size`` is not positive, the backend cannot output ``depth_kind``, or
-        the runtime options are invalid, as ``RuntimeSettings`` says.
+        If ``weights_path`` is blank or the backend cannot output ``depth_kind``.
     """
 
     backend: DepthBackend
     weights_path: str
     depth_kind: DepthKind
-    batch_size: int = 4
+    execution: RuntimeSettings = field(default_factory=RuntimeSettings)
 
-    @override
     def __post_init__(self) -> None:
-        super().__post_init__()
         if not self.weights_path.strip():
             raise ValueError("weights_path must not be blank.")
-        if self.batch_size <= 0:
-            raise ValueError(f"batch_size must be positive. got {self.batch_size}")
         if self.depth_kind not in self.backend.supported_depth_kinds:
             raise ValueError(
                 f"{self.backend} cannot output {self.depth_kind} depth. "
@@ -84,8 +79,8 @@ class EstimatorSettings(RuntimeSettings):
         TypeError
             If a value has the wrong type.
         AttributeError
-            If ``backend``, ``weights_path`` or ``triton_url`` has the wrong type, since the fields
-            are used before they are checked.
+            If ``backend``, ``weights_path`` or ``execution.triton_url`` has the wrong type, since the fields are used
+            before they are checked.
         """
         return DataclassInitializer.build(cls, values)
 

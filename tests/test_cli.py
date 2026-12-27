@@ -109,14 +109,18 @@ def test_overrides_reach_the_settings(tmp_path: Path) -> None:
         tmp_path / "out",
     )
     settings: EstimatorSettings = StubEstimator.received_settings[0]
-    assert (settings.weights_path, settings.batch_size, settings.depth_kind) == ("some/model", 3, DepthKind.METRIC)
+    assert (settings.weights_path, settings.execution.batch_size, settings.depth_kind) == (
+        "some/model",
+        3,
+        DepthKind.METRIC,
+    )
 
 
 def test_runtime_names_an_export(tmp_path: Path) -> None:
     write_images(tmp_path, ["a.png"])
     export: list[str] = ["--weights", "exports/glpn", "--backend", "glpn", "--depth-kind", "metric"]
     run(tmp_path / "a.png", *export, "--runtime", "onnx", "--output-directory", tmp_path / "out")
-    assert StubEstimator.received_settings[0].runtime is RuntimeKind.ONNX
+    assert StubEstimator.received_settings[0].execution.runtime is RuntimeKind.ONNX
 
 
 def test_config_file_is_read(tmp_path: Path) -> None:

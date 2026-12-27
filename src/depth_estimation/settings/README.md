@@ -9,7 +9,7 @@ model is loaded.
 
 | Component | Description |
 | --------- | ----------- |
-| [estimator.py](./estimator.py) | `EstimatorSettings`: backend, weights, depth kind and batch size, with the device, precision and runtime of the `RuntimeSettings` it inherits; `from_mapping` reads plain values, `checkpoint_loader()` gives the loader of the weights and `build()` loads the estimator. |
+| [estimator.py](./estimator.py) | `EstimatorSettings`: backend, weights, depth kind and the `execution` section, a `RuntimeSettings`; `from_mapping` reads plain values, `checkpoint_loader()` gives the loader of the weights and `build()` loads the estimator. |
 | [presets.py](./presets.py) | `PresetCatalog`: lists and reads the packaged presets by backend, and YAML files of the same format, through DictConfigHandler. |
 
 ## Examples

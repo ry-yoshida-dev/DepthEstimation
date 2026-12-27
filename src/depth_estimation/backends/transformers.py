@@ -56,8 +56,8 @@ class TransformersDepthEstimator(DepthEstimator):
             If the checkpoint or export cannot be found, or the checkpoint has no safetensors weights.
         """
         super().__init__(settings)
-        if settings.runtime is RuntimeKind.PYTORCH:
-            runtime: TorchRuntime = TorchRuntime(settings.device, settings.precision)
+        if settings.execution.runtime is RuntimeKind.PYTORCH:
+            runtime: TorchRuntime = TorchRuntime(settings.execution.device, settings.execution.precision)
             loader: TransformersLoader = settings.checkpoint_loader()
             CheckpointConfig.read(loader).validate(settings)
             self._processor: DepthProcessor = cast(DepthProcessor, loader.load_image_processor())
@@ -72,7 +72,7 @@ class TransformersDepthEstimator(DepthEstimator):
             manifest: DepthExportManifest = DepthExportManifest.read(directory)
             manifest.validate(settings)
             self._processor = cast(DepthProcessor, settings.checkpoint_loader().load_image_processor())
-            self._graph = settings.open_model(directory, manifest.estimator)
+            self._graph = settings.execution.open_model(directory, manifest.estimator)
 
     def _estimate_mini_batch(
         self, images: Sequence[Image.Image], prompt_depths: Sequence[PromptDepth | None]

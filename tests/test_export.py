@@ -22,6 +22,7 @@ from depth_estimation import (
     OnnxRuntimeOptions,
     PromptDepth,
     RuntimeKind,
+    RuntimeSettings,
     TritonProtocol,
 )
 from depth_estimation.backends.export import DepthExporter, DepthExportManifest
@@ -72,8 +73,11 @@ def onnx_settings(settings: EstimatorSettings, directory: Path) -> EstimatorSett
     return dataclasses.replace(
         settings,
         weights_path=str(directory),
-        runtime=RuntimeKind.ONNX,
-        onnx_runtime=OnnxRuntimeOptions(accelerator=OnnxAccelerator.CPU),
+        execution=dataclasses.replace(
+            settings.execution,
+            runtime=RuntimeKind.ONNX,
+            onnx_runtime=OnnxRuntimeOptions(accelerator=OnnxAccelerator.CPU),
+        ),
     )
 
 
@@ -107,7 +111,11 @@ def test_triton_estimator_matches_the_pytorch_estimator(
     )
     monkeypatch.setitem(sys.modules, protocol.client_module, server.client_module())
     triton_settings: EstimatorSettings = dataclasses.replace(
-        settings, weights_path=str(directory), runtime=RuntimeKind.TRITON, triton_url=URL, triton_protocol=protocol
+        settings,
+        weights_path=str(directory),
+        execution=dataclasses.replace(
+            settings.execution, runtime=RuntimeKind.TRITON, triton_url=URL, triton_protocol=protocol
+        ),
     )
     assert_same_depth(estimate(triton_settings), estimate(settings))
     assert set(server.requests) == {"prompt_estimator"}
@@ -126,14 +134,15 @@ def onnx_export(tmp_path: Path) -> EstimatorSettings:
         backend=DepthBackend.DPT,
         weights_path=str(tmp_path),
         depth_kind=DepthKind.RELATIVE_INVERSE,
-        device=Device.CPU,
-        runtime=RuntimeKind.ONNX,
+        execution=RuntimeSettings(device=Device.CPU, runtime=RuntimeKind.ONNX),
     )
 
 
 def test_export_loads_only_with_the_settings_it_was_made_for(onnx_export: EstimatorSettings) -> None:
     with pytest.raises(ValueError, match="exported for runtime onnx"):
-        dataclasses.replace(onnx_export, runtime=RuntimeKind.TRITON).build()
+        dataclasses.replace(
+            onnx_export, execution=dataclasses.replace(onnx_export.execution, runtime=RuntimeKind.TRITON)
+        ).build()
     with pytest.raises(ValueError, match="outputs relative_inverse depth"):
         dataclasses.replace(onnx_export, depth_kind=DepthKind.METRIC).build()
     with pytest.raises(ValueError, match="exported from a dpt checkpoint"):

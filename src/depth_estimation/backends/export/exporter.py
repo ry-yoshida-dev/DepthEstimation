@@ -46,12 +46,12 @@ class DepthExporter:
         """
         Export the graph of the checkpoint of ``settings``.
 
-        The settings then load the export with ``directory`` as ``weights_path`` and the exported ``runtime``.
+        The settings then load the export with ``directory`` as ``weights_path`` and the exported ``execution.runtime``.
 
         Parameters
         ----------
         settings : EstimatorSettings
-            Settings of a checkpoint; ``device`` and ``precision`` are ignored, the graph is float32.
+            Settings of a checkpoint; ``execution`` is ignored, the graph is float32.
         directory : Path
             Directory to write; created when missing. A Triton model repository goes into its
             ``DepthExportManifest.TRITON_REPOSITORY_DIRECTORY``.
@@ -66,14 +66,13 @@ class DepthExporter:
         Raises
         ------
         ValueError
-            If the backend cannot be exported, ``runtime`` of the settings is not ``PYTORCH``, the checkpoint belongs
-            to another backend or contradicts ``depth_kind``, or the Triton model name is not a valid directory name.
-        OSError
+            If the backend cannot be exported, ``execution.runtime`` is not ``PYTORCH``, the checkpoint belongs to
+        another backend or contradicts ``depth_kind``, or the Triton model name is not a valid directory name. OSError
             If the checkpoint cannot be found or has no safetensors weights.
         ModuleNotFoundError
             If ``onnx`` or ``onnxscript`` is not installed.
         """
-        settings.check_exportable()
+        settings.execution.check_exportable()
         if settings.backend not in self.EXPORTABLE_BACKENDS:
             raise ValueError(
                 f"{settings.backend} checkpoints cannot be exported to ONNX. "

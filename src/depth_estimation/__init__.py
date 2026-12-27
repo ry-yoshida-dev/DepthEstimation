@@ -1,4 +1,4 @@
-from inference_engine import OnnxAccelerator, OnnxRuntimeOptions, TritonProtocol
+from inference_engine import OnnxAccelerator, OnnxRuntimeOptions, RuntimeSettings, TritonProtocol
 
 from .estimator import DepthEstimator
 from .options import DepthBackend, DepthKind, Device, Precision, RuntimeKind
@@ -19,5 +19,6 @@ __all__ = [
     "PresetCatalog",
     "PromptDepth",
     "RuntimeKind",
+    "RuntimeSettings",
     "TritonProtocol",
 ]

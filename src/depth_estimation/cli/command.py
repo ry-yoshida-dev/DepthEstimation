@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, ClassVar, TextIO
 
 import numpy as np
 import yaml
+from inference_engine import RuntimeSettings
 
 from ..options import DepthBackend, DepthKind, Device, Precision, RuntimeKind
 from ..result import DepthMap
@@ -144,15 +145,21 @@ class EstimateCommand:
                 backend=namespace.backend,
                 weights_path=str(namespace.weights),
                 depth_kind=namespace.depth_kind,
-                runtime=RuntimeKind.PYTORCH if namespace.runtime is None else namespace.runtime,
+                execution=RuntimeSettings(
+                    runtime=RuntimeKind.PYTORCH if namespace.runtime is None else namespace.runtime
+                ),
             )
         if settings.backend.is_prompt_depth_required:
             raise ValueError(f"{settings.backend} needs a prompt depth per image; use the Python API.")
+        execution: RuntimeSettings = settings.execution
         return replace(
             settings,
-            batch_size=settings.batch_size if namespace.batch_size is None else namespace.batch_size,
-            device=settings.device if namespace.device is None else namespace.device,
-            precision=settings.precision if namespace.precision is None else namespace.precision,
+            execution=replace(
+                execution,
+                batch_size=execution.batch_size if namespace.batch_size is None else namespace.batch_size,
+                device=execution.device if namespace.device is None else namespace.device,
+                precision=execution.precision if namespace.precision is None else namespace.precision,
+            ),
         )
 
     @staticmethod

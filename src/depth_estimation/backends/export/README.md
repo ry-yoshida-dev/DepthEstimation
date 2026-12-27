@@ -19,7 +19,11 @@ Export of checkpoints to an ONNX file, or to a model repository a Triton server 
 ```python
 settings = PresetCatalog.load(DepthBackend.DEPTH_ANYTHING, "v2_small")
 DepthExporter().export(settings, Path("exports/v2_small"))
-estimator = dataclasses.replace(settings, weights_path="exports/v2_small", runtime=RuntimeKind.ONNX).build()
+estimator = dataclasses.replace(
+    settings,
+    weights_path="exports/v2_small",
+    execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.ONNX),
+).build()
 
 DepthExporter().export(settings, Path("exports/v2_small_triton"), OnnxExportSettings(runtime=RuntimeKind.TRITON))
 ```

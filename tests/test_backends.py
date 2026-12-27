@@ -16,7 +16,16 @@ from transformers import (
 from transformers.modeling_outputs import DepthEstimatorOutput
 from transformers.models.auto.modeling_auto import MODEL_FOR_DEPTH_ESTIMATION_MAPPING_NAMES
 
-from depth_estimation import DepthBackend, DepthKind, DepthMap, Device, EstimatorSettings, Precision, PromptDepth
+from depth_estimation import (
+    DepthBackend,
+    DepthKind,
+    DepthMap,
+    Device,
+    EstimatorSettings,
+    Precision,
+    PromptDepth,
+    RuntimeSettings,
+)
 from depth_estimation.backends.checkpoint_config import CheckpointConfig
 from depth_estimation.backends.depth_pro import DepthProEstimator
 from depth_estimation.backends.graph import DepthGraph
@@ -55,7 +64,10 @@ def build_estimator[EstimatorT: TransformersDepthEstimator](
     precision: Precision = Precision.FLOAT32,
 ) -> tuple[EstimatorT, BrightnessDepthModel]:
     settings: EstimatorSettings = EstimatorSettings(
-        backend=backend, weights_path="stub", depth_kind=DepthKind.METRIC, device=Device.CPU, precision=precision
+        backend=backend,
+        weights_path="stub",
+        depth_kind=DepthKind.METRIC,
+        execution=RuntimeSettings(device=Device.CPU, precision=precision),
     )
     estimator: EstimatorT = object.__new__(estimator_type)
     model: BrightnessDepthModel = BrightnessDepthModel()
@@ -63,7 +75,7 @@ def build_estimator[EstimatorT: TransformersDepthEstimator](
     estimator._processor = cast(DepthProcessor, processor)
     estimator._graph = TorchModelRuntime(
         DepthGraph(model, backend),
-        TorchRuntime(settings.device, settings.precision),
+        TorchRuntime(settings.execution.device, settings.execution.precision),
         DepthGraph.input_names(backend),
         DepthGraph.output_names(backend),
     )
@@ -137,7 +149,12 @@ def test_images_with_differently_sized_prompts_do_not_share_a_forward_pass() -> 
 
 
 def tiny_settings(directory: Path, backend: DepthBackend, depth_kind: DepthKind) -> EstimatorSettings:
-    return EstimatorSettings(backend=backend, weights_path=str(directory), depth_kind=depth_kind, device=Device.CPU)
+    return EstimatorSettings(
+        backend=backend,
+        weights_path=str(directory),
+        depth_kind=depth_kind,
+        execution=RuntimeSettings(device=Device.CPU),
+    )
 
 
 def test_real_checkpoint_loads_and_estimates_images_of_different_sizes(tiny_depth_anything_directory: Path) -> None:

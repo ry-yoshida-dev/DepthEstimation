@@ -74,4 +74,4 @@ class DepthExportManifest(ExportManifest):
             raise ValueError(
                 f"{settings.weights_path} outputs {self.depth_kind} depth. settings say {settings.depth_kind}."
             )
-        self.check_runtime(settings.runtime, Path(settings.weights_path))
+        self.check_runtime(settings.execution.runtime, Path(settings.weights_path))

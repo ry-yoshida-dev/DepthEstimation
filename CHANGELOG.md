@@ -14,6 +14,12 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 
+- **Breaking:** how an estimator runs is in a section of its own, `execution`, which is the `RuntimeSettings` of
+  [InferenceEngine](https://github.com/ry-yoshida-dev/InferenceEngine) 0.4.0, also importable from the package:
+  `device`, `precision`, `batch_size`, `runtime`, `onnx_runtime`, `triton_url` and `triton_protocol` move there, in YAML
+  files and Hydra overrides too (`estimator.device` is `estimator.execution.device`). `EstimatorSettings(device=...)` is
+  `EstimatorSettings(execution=RuntimeSettings(device=...))`. The presets keep their batch sizes; settings that give
+  none run 16 images per forward pass instead of 4, as `depth-estimate --weights` does without `--batch-size`.
 - The Hugging Face Hub is reached with the defaults of `HubSettings` of
   [HuggingFaceAccount](https://github.com/ry-yoshida-dev/HuggingFaceAccount). `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN`, the
   stored login, `HF_ENDPOINT`, `HF_HUB_CACHE` and `HF_HUB_OFFLINE` work as before, but:
