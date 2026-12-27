@@ -2,8 +2,8 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 from ..options import DepthBackend
-from ..prompt_depth import PromptDepth
-from .core import TransformersDepthEstimator
+from ..prompt import PromptDepth
+from .transformers import TransformersDepthEstimator
 
 
 class PromptDepthAnythingEstimator(TransformersDepthEstimator):

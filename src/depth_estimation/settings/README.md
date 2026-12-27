@@ -9,9 +9,8 @@ model is loaded.
 
 | Component | Description |
 | --------- | ----------- |
-| [core.py](./core.py) | `EstimatorSettings`: backend, weights, depth kind, batch size, device and precision; `from_mapping` reads plain values and `build()` loads the estimator. |
-| [config_values.py](./config_values.py) | `ConfigValues`: typed, validating access to the plain values of a configuration section. |
-| [presets.py](./presets.py) | `PresetCatalog`: lists and reads the packaged presets and YAML files of the same format. |
+| [estimator.py](./estimator.py) | `EstimatorSettings`: backend, weights, depth kind and batch size, with the device, precision and runtime of the `RuntimeSettings` it inherits; `from_mapping` reads plain values and `build()` loads the estimator. |
+| [presets.py](./presets.py) | `PresetCatalog`: lists and reads the packaged presets by backend, and YAML files of the same format, through DictConfigHandler. |
 
 ## Examples
 

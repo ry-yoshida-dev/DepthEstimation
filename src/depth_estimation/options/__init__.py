@@ -1,11 +1,12 @@
+from inference_engine import Device, Precision, RuntimeKind
+
 from .backend import DepthBackend
-from .depth_kind import DepthKind
-from .device import Device
-from .precision import Precision
+from .kind import DepthKind
 
 __all__ = [
     "DepthBackend",
     "DepthKind",
     "Device",
     "Precision",
+    "RuntimeKind",
 ]

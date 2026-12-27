@@ -6,9 +6,8 @@ from typing import ClassVar
 from PIL import Image
 
 from .options import DepthBackend
-from .prompt_depth import PromptDepth
+from .prompt import PromptDepth
 from .result import DepthMap
-from .rgb_conversion import RgbConversion
 from .settings import EstimatorSettings
 
 
@@ -17,13 +16,16 @@ class DepthEstimator(ABC):
     Common base of every depth estimator, independent of the inference runtime.
 
     Subclasses declare the ``BACKENDS`` they implement. The base owns the settings, mini-batching, RGB conversion and
-    the prompt depth rules of the backend, so a wrong call is rejected before any computation. How the model runs
-    (PyTorch, ONNX Runtime, ...) is up to each subclass and its runtime.
+    the prompt depth rules of the backend, so a wrong call is rejected before any computation. How the model runs is
+    up to each subclass.
+
+    Images of any 8-bit mode are converted to RGB with transparency composited over white, since colors under fully
+    transparent pixels are arbitrary. High bit depths are rejected, because their scale is the caller's to choose.
 
     Attributes
     ----------
     settings : EstimatorSettings
-        Backend, weights, depth kind, batching, device and precision.
+        Backend, weights, depth kind, batching and runtime.
     """
 
     BACKENDS: ClassVar[frozenset[DepthBackend]]
@@ -33,7 +35,7 @@ class DepthEstimator(ABC):
         Parameters
         ----------
         settings : EstimatorSettings
-            Backend, weights, depth kind, batching, device and precision.
+            Backend, weights, depth kind, batching and runtime.
 
         Raises
         ------
@@ -155,9 +157,16 @@ class DepthEstimator(ABC):
         )
         for mini_batch in batched(requests, self.settings.batch_size):
             yield from self._estimate_mini_batch(
-                [RgbConversion.convert(image) for image, _ in mini_batch],
+                [self._to_rgb(image) for image, _ in mini_batch],
                 [prompt_depth for _, prompt_depth in mini_batch],
             )
+
+    @staticmethod
+    def _to_rgb(image: Image.Image) -> Image.Image:
+        # Imported here because it loads OpenCV and PyTorch, which importing this package does not need.
+        from image_container import HighBitDepth, PILImageContainer
+
+        return PILImageContainer.from_pil(image, high_bit_depth=HighBitDepth.RAISE).value
 
     def _validate_prompt_depth_use(self, is_prompt_depth_given: bool) -> None:
         is_required: bool = self.settings.backend.is_prompt_depth_required

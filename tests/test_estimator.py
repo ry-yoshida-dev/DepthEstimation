@@ -52,6 +52,16 @@ def test_images_reach_the_model_as_rgb() -> None:
     assert estimator.received_modes == ["RGB"]
 
 
+def test_transparency_is_composited_over_white() -> None:
+    image: Image.Image = Image.new("RGBA", (1, 1), (10, 20, 30, 0))
+    assert StubEstimator._to_rgb(image).getpixel((0, 0)) == (255, 255, 255)
+
+
+def test_high_bit_depth_images_are_rejected() -> None:
+    with pytest.raises(ValueError, match="high-bit-depth"):
+        build_estimator().estimate(Image.fromarray(np.zeros((2, 2), dtype=np.uint16)))
+
+
 def test_stream_is_read_one_mini_batch_at_a_time() -> None:
     read_count: int = 0
 

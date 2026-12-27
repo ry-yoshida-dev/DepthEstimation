@@ -8,9 +8,7 @@ The `depth-estimate` command, installed with the package. It writes `<stem>.npy`
 
 | Component | Description |
 | --------- | ----------- |
-| [command.py](./command.py) | `EstimateCommand`: argument parsing and validation, settings construction, streaming estimation and output. |
-| [image_files.py](./image_files.py) | `ImageFiles`: expands files and directories into image files and reads them upright. |
-| [image_file_stream.py](./image_file_stream.py) | `ImageFileStream`: reads image files lazily, skipping unusable ones with a warning and tracking the path of each yielded image. |
+| [command.py](./command.py) | `EstimateCommand`: argument parsing and validation, settings construction, images read by the `ImageIterator` of ImageContainer with unusable files skipped, streaming estimation and output. |
 
 ## Examples
 
@@ -19,4 +17,5 @@ depth-estimate --list-presets
 depth-estimate images/ --preset depth_anything/v2_small --output-directory depth/
 depth-estimate images/ --recursive --preset depth_pro/base --precision float16 --output-directory depth/
 depth-estimate photo.jpg --config my_settings.yaml --output-directory depth/
+depth-estimate images/ --weights exports/glpn_nyu --backend glpn --depth-kind metric --runtime onnx --output-directory depth/
 ```

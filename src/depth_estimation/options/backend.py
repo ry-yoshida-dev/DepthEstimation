@@ -1,6 +1,6 @@
 from enum import StrEnum
 
-from .depth_kind import DepthKind
+from .kind import DepthKind
 
 
 class DepthBackend(StrEnum):

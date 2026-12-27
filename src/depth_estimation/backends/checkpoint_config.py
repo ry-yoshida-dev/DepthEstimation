@@ -21,6 +21,8 @@ class CheckpointConfig:
         Architecture of the checkpoint.
     depth_estimation_type : str | None
         ``relative`` or ``metric`` in Depth Anything checkpoints; absent means ``relative``.
+    is_field_of_view_estimated : bool
+        Whether a Depth Pro checkpoint has the field of view head; absent means it does not.
     """
 
     DEPTH_ANYTHING_KINDS: ClassVar[dict[str | None, DepthKind]] = {
@@ -31,6 +33,7 @@ class CheckpointConfig:
 
     model_type: str | None
     depth_estimation_type: str | None
+    is_field_of_view_estimated: bool = False
 
     @classmethod
     def read(cls, weights_path: str) -> "CheckpointConfig":
@@ -40,7 +43,7 @@ class CheckpointConfig:
         Parameters
         ----------
         weights_path : str
-            Hugging Face Hub model id or local checkpoint directory.
+            Hugging Face Hub model id, or local checkpoint or export directory.
 
         Returns
         -------
@@ -58,6 +61,7 @@ class CheckpointConfig:
         return cls(
             model_type=model_type if isinstance(model_type, str) else None,
             depth_estimation_type=depth_estimation_type if isinstance(depth_estimation_type, str) else None,
+            is_field_of_view_estimated=values.get("use_fov_model") is True,
         )
 
     def validate(self, settings: EstimatorSettings) -> None:
@@ -72,14 +76,16 @@ class CheckpointConfig:
         Raises
         ------
         ValueError
-            If the checkpoint has the architecture of another backend, or a Depth Anything checkpoint outputs another
-            depth kind.
+            If the checkpoint has the architecture of another backend, a Depth Anything checkpoint outputs another
+            depth kind, or a Depth Pro checkpoint has no field of view head, without which its output is not metric.
         """
         if self.model_type != settings.backend.value:
             raise ValueError(
                 f"{settings.weights_path} has model_type {self.model_type!r}. {settings.backend} needs "
                 + f"{settings.backend.value!r}."
             )
+        if settings.backend is DepthBackend.DEPTH_PRO and not self.is_field_of_view_estimated:
+            raise ValueError(f"{settings.weights_path} has no field of view head, so its depth is not metric.")
         if settings.backend is not DepthBackend.DEPTH_ANYTHING:
             return
         checkpoint_kind: DepthKind | None = self.DEPTH_ANYTHING_KINDS.get(self.depth_estimation_type)

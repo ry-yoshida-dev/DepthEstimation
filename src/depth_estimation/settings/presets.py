@@ -1,13 +1,10 @@
-from collections.abc import Mapping
-from importlib.resources import files
-from importlib.resources.abc import Traversable
 from pathlib import Path
-from typing import ClassVar, cast
+from typing import ClassVar
 
-import yaml
+import dictconfig_handler
 
 from ..options import DepthBackend
-from .core import EstimatorSettings
+from .estimator import EstimatorSettings
 
 
 class PresetCatalog:
@@ -18,10 +15,9 @@ class PresetCatalog:
     the settings in its ``estimator`` section.
     """
 
-    PACKAGE: ClassVar[str] = "depth_estimation"
-    PRESET_DIRECTORY: ClassVar[str] = "config"
-    PRESET_SUFFIX: ClassVar[str] = ".yaml"
-    SECTION: ClassVar[str] = "estimator"
+    PRESETS: ClassVar[dictconfig_handler.PresetCatalog[EstimatorSettings]] = dictconfig_handler.PresetCatalog(
+        EstimatorSettings, package="depth_estimation", section="estimator"
+    )
 
     @classmethod
     def names(cls, backend: DepthBackend) -> tuple[str, ...]:
@@ -38,13 +34,8 @@ class PresetCatalog:
         tuple[str, ...]
             Preset names in alphabetical order, e.g. ``("distill_large", ...)``.
         """
-        return tuple(
-            sorted(
-                entry.name.removesuffix(cls.PRESET_SUFFIX)
-                for entry in cls._backend_directory(backend).iterdir()
-                if entry.name.endswith(cls.PRESET_SUFFIX)
-            )
-        )
+        prefix: str = f"{backend.value}/"
+        return tuple(name.removeprefix(prefix) for name in cls.PRESETS.names() if name.startswith(prefix))
 
     @classmethod
     def load(cls, backend: DepthBackend, name: str) -> EstimatorSettings:
@@ -68,10 +59,7 @@ class PresetCatalog:
         KeyError
             If the backend has no preset of that name.
         """
-        if name not in cls.names(backend):
-            raise KeyError(f"{backend} has no preset {name!r}. available: {list(cls.names(backend))}")
-        preset: Traversable = cls._backend_directory(backend) / f"{name}{cls.PRESET_SUFFIX}"
-        return cls._parse(preset.read_text(encoding="utf-8"), source=f"{backend}/{name}")
+        return cls.PRESETS.load(f"{backend.value}/{name}")
 
     @classmethod
     def load_file(cls, path: Path) -> EstimatorSettings:
@@ -92,25 +80,9 @@ class PresetCatalog:
         ------
         FileNotFoundError
             If the file does not exist.
+        KeyError
+            If the file has no ``estimator`` section.
+        TypeError, ValueError, AttributeError
+            If the section is invalid, as ``EstimatorSettings.from_mapping`` says.
         """
-        if not path.is_file():
-            raise FileNotFoundError(f"no settings file at {path}")
-        return cls._parse(path.read_text(encoding="utf-8"), source=str(path))
-
-    @classmethod
-    def _backend_directory(cls, backend: DepthBackend) -> Traversable:
-        return files(cls.PACKAGE) / cls.PRESET_DIRECTORY / backend.value
-
-    @classmethod
-    def _parse(cls, document_text: str, source: str) -> EstimatorSettings:
-        document: object = yaml.safe_load(document_text)
-        if not isinstance(document, Mapping):
-            raise TypeError(f"{source} must hold a mapping. got {type(document).__name__}")
-        section: object = cls._string_keyed(cast(Mapping[object, object], document)).get(cls.SECTION)
-        if not isinstance(section, Mapping):
-            raise KeyError(f"{source} must have a {cls.SECTION!r} mapping.")
-        return EstimatorSettings.from_mapping(cls._string_keyed(cast(Mapping[object, object], section)))
-
-    @staticmethod
-    def _string_keyed(mapping: Mapping[object, object]) -> dict[str, object]:
-        return {str(key): value for key, value in mapping.items()}
+        return cls.PRESETS.load_file(path)

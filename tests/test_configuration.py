@@ -5,7 +5,18 @@ import pytest
 import yaml
 
 import depth_estimation
-from depth_estimation import DepthBackend, DepthKind, Device, EstimatorSettings, Precision, PresetCatalog
+from depth_estimation import (
+    DepthBackend,
+    DepthKind,
+    Device,
+    EstimatorSettings,
+    OnnxAccelerator,
+    OnnxRuntimeOptions,
+    Precision,
+    PresetCatalog,
+    RuntimeKind,
+    TritonProtocol,
+)
 
 PRESET_DIRECTORY: Path = Path(depth_estimation.__file__).parent / "config"
 PRESET_PATHS: list[Path] = sorted(PRESET_DIRECTORY.glob("*/*.yaml"))
@@ -37,17 +48,35 @@ def test_catalog_loads_file(tmp_path: Path) -> None:
     assert settings == EstimatorSettings(backend=DepthBackend.GLPN, weights_path="local", depth_kind=DepthKind.METRIC)
     assert settings.device is Device.AUTO
     assert settings.precision is Precision.FLOAT32
+    assert settings.runtime is RuntimeKind.PYTORCH
     with pytest.raises(FileNotFoundError):
         PresetCatalog.load_file(tmp_path / "missing.yaml")
+
+
+def test_from_mapping_reads_the_runtime_options() -> None:
+    settings: EstimatorSettings = EstimatorSettings.from_mapping(
+        {
+            "backend": "glpn",
+            "weights_path": "exports/glpn",
+            "depth_kind": "metric",
+            "runtime": "onnx",
+            "device": "cuda",
+            "onnx_runtime": {"accelerator": "cuda"},
+            "triton_protocol": "grpc",
+        }
+    )
+    assert settings.runtime is RuntimeKind.ONNX
+    assert settings.onnx_runtime == OnnxRuntimeOptions(accelerator=OnnxAccelerator.CUDA)
+    assert settings.triton_protocol is TritonProtocol.GRPC
 
 
 @pytest.mark.parametrize(
     ("values", "error"),
     [
-        ({"backend": "dpt", "weights_path": "x"}, KeyError),
-        ({"backend": "dpt", "weights_path": "x", "depth_kind": "metric", "typo": 1}, KeyError),
-        ({"backend": "dpt", "weights_path": 1, "depth_kind": "metric"}, TypeError),
-        ({"backend": "dpt", "weights_path": "x", "depth_kind": "metric", "batch_size": True}, TypeError),
+        ({"backend": "dpt", "weights_path": "x"}, ValueError),
+        ({"backend": "dpt", "weights_path": "x", "depth_kind": "metric", "typo": 1}, ValueError),
+        ({"backend": "dpt", "weights_path": 1, "depth_kind": "metric"}, AttributeError),
+        ({"backend": "dpt", "weights_path": "x", "depth_kind": "metric", "batch_size": "4"}, TypeError),
         ({"backend": "unknown", "weights_path": "x", "depth_kind": "metric"}, ValueError),
         ({"backend": "dpt", "weights_path": "x", "depth_kind": "metric", "device": "tpu"}, ValueError),
     ],
@@ -62,6 +91,14 @@ def test_invalid_settings_raise() -> None:
         EstimatorSettings(backend=DepthBackend.DPT, weights_path=" ", depth_kind=DepthKind.METRIC)
     with pytest.raises(ValueError, match="batch_size"):
         EstimatorSettings(backend=DepthBackend.DPT, weights_path="x", depth_kind=DepthKind.METRIC, batch_size=0)
+    with pytest.raises(ValueError, match="float32"):
+        EstimatorSettings(
+            backend=DepthBackend.DPT,
+            weights_path="x",
+            depth_kind=DepthKind.METRIC,
+            runtime=RuntimeKind.ONNX,
+            precision=Precision.FLOAT16,
+        )
     with pytest.raises(ValueError, match="cannot output"):
         EstimatorSettings(backend=DepthBackend.ZOEDEPTH, weights_path="x", depth_kind=DepthKind.RELATIVE_INVERSE)
 

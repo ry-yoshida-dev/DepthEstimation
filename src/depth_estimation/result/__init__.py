@@ -1,4 +1,4 @@
-from .depth_map import DepthMap
+from .map import DepthMap
 from .turbo_colormap import TurboColormap
 
 __all__ = [

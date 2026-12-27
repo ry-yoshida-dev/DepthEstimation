@@ -7,7 +7,15 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from depth_estimation import DepthBackend, DepthEstimator, DepthKind, DepthMap, EstimatorSettings, PromptDepth
+from depth_estimation import (
+    DepthBackend,
+    DepthEstimator,
+    DepthKind,
+    DepthMap,
+    EstimatorSettings,
+    PromptDepth,
+    RuntimeKind,
+)
 from depth_estimation.cli import EstimateCommand
 
 
@@ -104,12 +112,45 @@ def test_overrides_reach_the_settings(tmp_path: Path) -> None:
     assert (settings.weights_path, settings.batch_size, settings.depth_kind) == ("some/model", 3, DepthKind.METRIC)
 
 
+def test_runtime_names_an_export(tmp_path: Path) -> None:
+    write_images(tmp_path, ["a.png"])
+    export: list[str] = ["--weights", "exports/glpn", "--backend", "glpn", "--depth-kind", "metric"]
+    run(tmp_path / "a.png", *export, "--runtime", "onnx", "--output-directory", tmp_path / "out")
+    assert StubEstimator.received_settings[0].runtime is RuntimeKind.ONNX
+
+
 def test_config_file_is_read(tmp_path: Path) -> None:
     write_images(tmp_path, ["a.png"])
     config: Path = tmp_path / "settings.yaml"
     config.write_text("estimator:\n  backend: glpn\n  weights_path: local\n  depth_kind: metric\n", encoding="utf-8")
     run(tmp_path / "a.png", "--config", config, "--output-directory", tmp_path / "out")
     assert StubEstimator.received_settings[0].backend is DepthBackend.GLPN
+
+
+@pytest.mark.parametrize(
+    ("document", "message"),
+    [
+        ("estimator: {backend: 1, weights_path: x, depth_kind: metric}", "is malformed"),
+        ("estimator: {backend: null, weights_path: x, depth_kind: metric}", "is malformed"),
+        ("estimator: {backend: dpt, weights_path: 1, depth_kind: metric}", "is malformed"),
+        ("estimator: {backend: dpt", "is malformed"),
+        ("estimator: {backend: dpt, weights_path: x}", "Missing value for field depth_kind"),
+        ("estimator: {backend: dpt, weights_path: x, depth_kind: metric, typo: 1}", "Unexpected keys"),
+        ("other: {}", "'estimator' not found"),
+        ("[1]", "must hold a mapping"),
+    ],
+)
+def test_malformed_config_files_are_argument_errors(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], document: str, message: str
+) -> None:
+    write_images(tmp_path, ["a.png"])
+    config: Path = tmp_path / "settings.yaml"
+    config.write_text(document, encoding="utf-8")
+    with pytest.raises(SystemExit) as stopped:
+        run(tmp_path / "a.png", "--config", config, "--output-directory", tmp_path / "out")
+    assert stopped.value.code == 2
+    assert message in capsys.readouterr().err
+    assert StubEstimator.received_settings == []
 
 
 @pytest.mark.parametrize(
@@ -120,10 +161,15 @@ def test_config_file_is_read(tmp_path: Path) -> None:
         (["IMAGE", "--output-directory", "OUT", "--preset", "dpt/missing"], "no preset"),
         (["IMAGE", "--output-directory", "OUT", "--preset", "unknown/x"], "not a valid DepthBackend"),
         (["IMAGE", "--output-directory", "OUT", "--preset", "dpt/vit_large", "--backend", "dpt"], "only apply"),
+        (["IMAGE", "--output-directory", "OUT", "--preset", "dpt/vit_large", "--runtime", "onnx"], "only apply"),
         (["IMAGE", "--output-directory", "OUT", "--weights", "x"], "needs --backend"),
         (["IMAGE", "--output-directory", "OUT", "--preset", "dpt/vit_large", "--batch-size", "0"], "batch_size"),
         (["IMAGE", "--output-directory", "OUT", "--preset", "prompt_depth_anything/small"], "Python API"),
         (["MISSING", "--output-directory", "OUT", "--preset", "dpt/vit_large"], "no image file"),
+        (
+            ["IMAGE", "--output-directory", "OUT", "--config", "missing.yaml"],
+            "No such file or directory: 'missing.yaml'",
+        ),
     ],
 )
 def test_invalid_arguments_stop_before_loading(

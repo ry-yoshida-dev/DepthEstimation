@@ -1,51 +1,52 @@
 from collections.abc import Mapping
-from dataclasses import dataclass, fields
-from typing import TYPE_CHECKING
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, override
 
-from ..options import DepthBackend, DepthKind, Device, Precision
-from .config_values import ConfigValues
+from dataclass_initializer import DataclassInitializer
+from inference_engine import RuntimeSettings
+
+from ..options import DepthBackend, DepthKind
 
 if TYPE_CHECKING:
     from ..estimator import DepthEstimator
 
 
 @dataclass(frozen=True, kw_only=True)
-class EstimatorSettings:
+class EstimatorSettings(RuntimeSettings):
     """
     Everything needed to load and run a depth estimator, identical for every backend.
 
     The fields map one-to-one onto the ``estimator`` section of the YAML presets in this package (enums written by
-    value), read by ``from_mapping`` or ``PresetCatalog``.
+    value), read by ``from_mapping`` or ``PresetCatalog``. ``device``, ``precision``, ``runtime`` and the options of
+    ONNX Runtime and Triton are those of ``RuntimeSettings``. Depth maps are float32 with every precision.
 
     Attributes
     ----------
     backend : DepthBackend
         Estimator family able to load ``weights_path``.
     weights_path : str
-        Hugging Face Hub model id or local checkpoint directory, in the safetensors format.
+        Hugging Face Hub model id or local checkpoint directory, in the safetensors format; with ``runtime`` ``ONNX``
+        or ``TRITON``, the directory ``DepthExporter`` wrote.
     depth_kind : DepthKind
         What the checkpoint outputs; one of ``backend.supported_depth_kinds``.
     batch_size : int
         Maximum number of images per forward pass.
-    device : Device
-        Device to run on.
-    precision : Precision
-        Floating-point type of the model weights; ``float16`` needs a GPU.
 
     Raises
     ------
     ValueError
-        If ``weights_path`` is blank, ``batch_size`` is not positive, or the backend cannot output ``depth_kind``.
+        If ``weights_path`` is blank, ``batch_size`` is not positive, the backend cannot output ``depth_kind``, or
+        the runtime options are invalid, as ``RuntimeSettings`` says.
     """
 
     backend: DepthBackend
     weights_path: str
     depth_kind: DepthKind
     batch_size: int = 4
-    device: Device = Device.AUTO
-    precision: Precision = Precision.FLOAT32
 
+    @override
     def __post_init__(self) -> None:
+        super().__post_init__()
         if not self.weights_path.strip():
             raise ValueError("weights_path must not be blank.")
         if self.batch_size <= 0:
@@ -75,23 +76,16 @@ class EstimatorSettings:
 
         Raises
         ------
-        KeyError
-            If a required field is missing or an unknown field is given.
+        ValueError
+            If a required field is missing, an unknown field is given, an enum value is unknown or the settings are
+            invalid.
         TypeError
             If a value has the wrong type.
-        ValueError
-            If an enum value is unknown or the settings are invalid.
+        AttributeError
+            If ``backend``, ``weights_path`` or ``triton_url`` has the wrong type, since the fields
+            are used before they are checked.
         """
-        config_values: ConfigValues = ConfigValues(values)
-        config_values.validate_keys(frozenset(field.name for field in fields(cls)))
-        return cls(
-            backend=config_values.member("backend", DepthBackend),
-            weights_path=config_values.text("weights_path"),
-            depth_kind=config_values.member("depth_kind", DepthKind),
-            batch_size=config_values.integer("batch_size", 4),
-            device=config_values.optional_member("device", Device, Device.AUTO),
-            precision=config_values.optional_member("precision", Precision, Precision.FLOAT32),
-        )
+        return DataclassInitializer.build(cls, values)
 
     def build(self) -> "DepthEstimator":
         """
@@ -105,13 +99,16 @@ class EstimatorSettings:
         Raises
         ------
         ValueError
-            If the checkpoint belongs to another backend or contradicts ``depth_kind``.
+            If the checkpoint or export belongs to another backend or contradicts ``depth_kind``, or the export was
+            made for another runtime.
         OSError
-            If the checkpoint cannot be found or has no safetensors weights.
+            If the checkpoint or export cannot be found, or the checkpoint has no safetensors weights.
+        RuntimeError
+            If the device, or the provider of ONNX Runtime running on it, is not available.
         """
         match self.backend:
             case DepthBackend.DEPTH_ANYTHING | DepthBackend.DPT | DepthBackend.GLPN | DepthBackend.TIPSV2_DPT:
-                from ..backends.core import TransformersDepthEstimator
+                from ..backends.transformers import TransformersDepthEstimator
 
                 return TransformersDepthEstimator(self)
             case DepthBackend.ZOEDEPTH:
