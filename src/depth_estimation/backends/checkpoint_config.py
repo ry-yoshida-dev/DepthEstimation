@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import ClassVar
 
-from transformers import PreTrainedConfig
+from model_loader.transformers import TransformersLoader
 
 from ..options import DepthBackend, DepthKind
 from ..settings import EstimatorSettings
@@ -36,14 +36,14 @@ class CheckpointConfig:
     is_field_of_view_estimated: bool = False
 
     @classmethod
-    def read(cls, weights_path: str) -> "CheckpointConfig":
+    def read(cls, loader: TransformersLoader) -> "CheckpointConfig":
         """
         Read the configuration of a checkpoint.
 
         Parameters
         ----------
-        weights_path : str
-            Hugging Face Hub model id, or local checkpoint or export directory.
+        loader : TransformersLoader
+            Loader of the checkpoint.
 
         Returns
         -------
@@ -55,7 +55,7 @@ class CheckpointConfig:
         OSError
             If the configuration cannot be found.
         """
-        values: dict[str, object] = PreTrainedConfig.get_config_dict(weights_path)[0]
+        values: dict[str, object] = loader.load_configuration()
         model_type: object = values.get("model_type")
         depth_estimation_type: object = values.get("depth_estimation_type")
         return cls(

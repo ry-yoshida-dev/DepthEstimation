@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 
 import torch
+import transformers
 
 from ..options import DepthBackend
 from .tensor_name import DepthTensorName
@@ -24,6 +25,38 @@ class DepthGraph(torch.nn.Module):
         super().__init__()
         self.model: torch.nn.Module = model
         self._output_names: tuple[str, ...] = self.output_names(backend)
+
+    @staticmethod
+    def model_class(backend: DepthBackend) -> type[transformers.PreTrainedModel]:
+        """
+        Model class of a family, the one ``AutoModelForDepthEstimation`` picks for its ``model_type``.
+
+        Parameters
+        ----------
+        backend : DepthBackend
+            Family of the model.
+
+        Returns
+        -------
+        type[transformers.PreTrainedModel]
+            Class whose models the graph of the family wraps.
+        """
+        # transformers imports the module of a model when its class is accessed, so only that of the family is loaded.
+        match backend:
+            case DepthBackend.DEPTH_ANYTHING:
+                return transformers.DepthAnythingForDepthEstimation
+            case DepthBackend.DPT:
+                return transformers.DPTForDepthEstimation
+            case DepthBackend.ZOEDEPTH:
+                return transformers.ZoeDepthForDepthEstimation
+            case DepthBackend.DEPTH_PRO:
+                return transformers.DepthProForDepthEstimation
+            case DepthBackend.GLPN:
+                return transformers.GLPNForDepthEstimation
+            case DepthBackend.PROMPT_DEPTH_ANYTHING:
+                return transformers.PromptDepthAnythingForDepthEstimation
+            case DepthBackend.TIPSV2_DPT:
+                return transformers.Tipsv2DptForDepthEstimation
 
     @staticmethod
     def input_names(backend: DepthBackend) -> tuple[str, ...]:

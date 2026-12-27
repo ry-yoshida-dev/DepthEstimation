@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from model_loader.transformers import TransformersLoader
 
 import depth_estimation
 from depth_estimation import (
@@ -101,6 +102,26 @@ def test_invalid_settings_raise() -> None:
         )
     with pytest.raises(ValueError, match="cannot output"):
         EstimatorSettings(backend=DepthBackend.ZOEDEPTH, weights_path="x", depth_kind=DepthKind.RELATIVE_INVERSE)
+
+
+def test_checkpoint_loader_of_a_folder_reads_only_that_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HF_TOKEN", "hf_test")
+    loader: TransformersLoader = EstimatorSettings(
+        backend=DepthBackend.GLPN, weights_path=str(tmp_path), depth_kind=DepthKind.METRIC
+    ).checkpoint_loader()
+    assert loader.location == str(tmp_path)
+    assert loader.keywords["local_files_only"]
+    assert loader.keywords["token"] is False
+    assert not loader.is_pickle_allowed
+
+
+def test_checkpoint_loader_of_a_repository_sends_the_token_of_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HF_TOKEN", "hf_test")
+    loader: TransformersLoader = PresetCatalog.load(DepthBackend.GLPN, "nyu").checkpoint_loader()
+    assert loader.location == "vinvino02/glpn-nyu"
+    assert not loader.keywords["local_files_only"]
+    assert loader.keywords["token"] == "hf_test"
+    assert not loader.is_pickle_allowed
 
 
 def test_backend_capabilities() -> None:

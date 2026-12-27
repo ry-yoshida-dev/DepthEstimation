@@ -8,6 +8,8 @@ from inference_engine import RuntimeSettings
 from ..options import DepthBackend, DepthKind
 
 if TYPE_CHECKING:
+    from model_loader.transformers import TransformersLoader
+
     from ..estimator import DepthEstimator
 
 
@@ -86,6 +88,28 @@ class EstimatorSettings(RuntimeSettings):
             are used before they are checked.
         """
         return DataclassInitializer.build(cls, values)
+
+    def checkpoint_loader(self) -> "TransformersLoader":
+        """
+        Create the loader of ``weights_path``, which reads weights only from safetensors.
+
+        The Hugging Face Hub is reached with the defaults of ``HubSettings``. The loader of an export directory gives
+        the image processor, but no model.
+
+        Returns
+        -------
+        TransformersLoader
+            Loader of the configuration, the image processor and the model; nothing is loaded yet.
+
+        Raises
+        ------
+        ValueError
+            If ``weights_path`` is on the Hub and the token in the environment is malformed.
+        """
+        from hugging_face_account import HubSettings
+        from model_loader.transformers import TransformersLoader
+
+        return TransformersLoader(HubSettings().pretrained_keywords(self.weights_path))
 
     def build(self) -> "DepthEstimator":
         """

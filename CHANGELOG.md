@@ -4,6 +4,30 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/); before 1.0.0, a minor version may break the API.
 
+## [Unreleased]
+
+### Added
+
+- `EstimatorSettings.checkpoint_loader()`, the `TransformersLoader` of
+  [ModelLoader](https://github.com/ry-yoshida-dev/ModelLoader) that reads the configuration, image processor and
+  safetensors weights of `weights_path`.
+
+### Changed
+
+- The Hugging Face Hub is reached with the defaults of `HubSettings` of
+  [HuggingFaceAccount](https://github.com/ry-yoshida-dev/HuggingFaceAccount). `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN`, the
+  stored login, `HF_ENDPOINT`, `HF_HUB_CACHE` and `HF_HUB_OFFLINE` work as before, but:
+  - `HF_HUB_DISABLE_IMPLICIT_TOKEN` no longer keeps the token from being sent, and tokens of `HF_OIDC_RESOURCE` and
+    Google Colab secrets are no longer used;
+  - a token variable with whitespace inside the token raises `ValueError`;
+  - `~` in the `weights_path` of a local checkpoint is expanded.
+- **Breaking:** `depth_estimation.backends.checkpoint_config.CheckpointConfig.read` takes a `TransformersLoader` instead
+  of the weights path.
+
+### Removed
+
+- **Breaking:** `depth_estimation.backends.checkpoint.DepthCheckpoint`; use `EstimatorSettings.checkpoint_loader()`.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

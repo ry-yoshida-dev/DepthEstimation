@@ -1,14 +1,14 @@
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, cast
 
 import torch
 from inference_engine import GraphExporter, GraphExportSettings
+from model_loader.transformers import TransformersLoader
 from PIL import Image
 from transformers import PreTrainedModel
 
 from ...options import DepthBackend
 from ...settings import EstimatorSettings
-from ..checkpoint import DepthCheckpoint
 from ..checkpoint_config import CheckpointConfig
 from ..graph import DepthGraph
 from ..processor import DepthProcessor
@@ -86,10 +86,10 @@ class DepthExporter:
                 f"{settings.backend} checkpoints cannot be exported to ONNX. "
                 + f"exportable: {sorted(backend.value for backend in self.EXPORTABLE_BACKENDS)}"
             )
-        CheckpointConfig.read(settings.weights_path).validate(settings)
-        checkpoint: DepthCheckpoint = DepthCheckpoint(settings.weights_path)
-        processor: DepthProcessor = checkpoint.load_processor()
-        model: PreTrainedModel = checkpoint.load_model().float()
+        loader: TransformersLoader = settings.checkpoint_loader()
+        CheckpointConfig.read(loader).validate(settings)
+        processor: DepthProcessor = cast(DepthProcessor, loader.load_image_processor())
+        model: PreTrainedModel = loader.load_model(DepthGraph.model_class(settings.backend)).float()
         # The fused attention of PyTorch cannot be decomposed for ONNX with the position bias of BEiT.
         model.set_attn_implementation("eager")
         graphs: GraphExporter = (GraphExportSettings() if export_settings is None else export_settings).exporter(
