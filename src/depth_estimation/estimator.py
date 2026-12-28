@@ -195,11 +195,14 @@ class DepthEstimator:
     def _estimate_mini_batch(
         self, images: Sequence[Image.Image], prompt_depths: Sequence[PromptDepth | None]
     ) -> list[DepthMap]:
+        prompts: list[PromptDepth] = [prompt_depth for prompt_depth in prompt_depths if prompt_depth is not None]
         prompt_arguments: dict[str, object] = {}
-        if self.settings.backend.is_prompt_depth_required:
-            # PromptDepth holds meters already, so the default millimeter scale of the processor is replaced.
+        if prompts:
+            # The model normalizes the prompt and scales its output back in its own precision, where the distances of a
+            # nearly flat scene round to one value and every pixel becomes NaN. Normalized prompts pass it unchanged,
+            # and _estimate_group scales the output in float32. The processor must not scale them from millimeters.
             prompt_arguments = {
-                "prompt_depth": [prompt_depth.meters for prompt_depth in prompt_depths if prompt_depth is not None],
+                "prompt_depth": [prompt.normalized() for prompt in prompts],
                 "prompt_scale_to_meter": 1.0,
             }
         inputs: Mapping[str, Sequence[torch.Tensor]] = self.processor(images=list(images), **prompt_arguments)
@@ -208,13 +211,21 @@ class DepthEstimator:
             groups[tuple(tensors[index].shape for tensors in inputs.values())].append(index)
         depth_maps: dict[int, DepthMap] = {}
         for indices in groups.values():
-            depth_maps |= zip(
-                indices, self._estimate_group(inputs, indices, [images[index] for index in indices]), strict=True
+            group: list[DepthMap] = self._estimate_group(
+                inputs,
+                indices,
+                [images[index] for index in indices],
+                [prompts[index] for index in indices] if prompts else [],
             )
+            depth_maps |= zip(indices, group, strict=True)
         return [depth_maps[index] for index in range(len(images))]
 
     def _estimate_group(
-        self, inputs: Mapping[str, Sequence[torch.Tensor]], indices: Sequence[int], images: Sequence[Image.Image]
+        self,
+        inputs: Mapping[str, Sequence[torch.Tensor]],
+        indices: Sequence[int],
+        images: Sequence[Image.Image],
+        prompts: Sequence[PromptDepth],
     ) -> list[DepthMap]:
         tensors: dict[str, torch.Tensor] = self.model.run_tensors(
             {name: torch.stack([values[index] for index in indices]) for name, values in inputs.items()}
@@ -223,6 +234,11 @@ class DepthEstimator:
         outputs: DepthEstimatorOutput = DepthEstimatorOutput()
         for name, tensor in tensors.items():
             outputs[name] = tensor.float()
+        if prompts:
+            depth: torch.Tensor = tensors["predicted_depth"].float()
+            scales: torch.Tensor = torch.tensor([[prompt.extent, prompt.lowest] for prompt in prompts])
+            extents, lowest = scales.to(depth.device)[:, :, None, None].unbind(dim=1)
+            outputs["predicted_depth"] = depth * extents + lowest
         image_sizes: list[tuple[int, int]] = [(image.height, image.width) for image in images]
         # The processor of ZoeDepth pads images against boundary artifacts and cuts the padding by their sizes.
         padding_arguments: dict[str, object] = (

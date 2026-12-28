@@ -3,7 +3,6 @@ from typing import ClassVar, cast
 
 from model_downloader import ModelDownloader, TransformersLocation
 from model_loader.transformers import TransformersLoader
-from transformers import PreTrainedModel
 
 from ..backend import DepthBackend
 from ..results import DepthKind
@@ -56,16 +55,7 @@ class CheckpointLoader:
         cls.check(settings, loader.load_configuration())
         processor: DepthProcessor = cast(DepthProcessor, loader.load_image_processor())
         wrapper: type[DepthModel] = ZoeDepthModel if settings.backend is DepthBackend.ZOEDEPTH else DepthModel
-        return wrapper(loader.load_model(cls._network_class(settings.backend)), settings.backend), processor
-
-    @staticmethod
-    def _network_class(backend: DepthBackend) -> type[PreTrainedModel]:
-        if backend is DepthBackend.DPT:
-            # Imported here, as transformers imports the module of a model when its class is accessed.
-            from .dpt_network import DptNetwork
-
-            return DptNetwork
-        return backend.model_class
+        return wrapper(loader.load_model(settings.backend.model_class), settings.backend), processor
 
     @classmethod
     def check(cls, settings: EstimatorSettings, configuration: Mapping[str, object]) -> None:

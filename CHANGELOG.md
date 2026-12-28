@@ -6,12 +6,13 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-Needs InferenceEngine 0.7.0.
+Needs InferenceEngine 0.7.0 and ImageContainer 0.5.1.
 
 ### Added
 
 - `DepthEstimator.check_image` tells from the mode and size of an image whether the model can take it.
 - `DepthBackend.is_float16_supported`.
+- `PromptDepth.normalized`, `.lowest` and `.extent`.
 
 ### Fixed
 
@@ -21,11 +22,16 @@ Needs InferenceEngine 0.7.0.
 - `estimate_images` checks every image before the first one is estimated; an unusable last image wasted the work.
 - `depth-estimate` skips and reports images the model cannot take, such as sides below 32 pixels with GLPN, instead of
   stopping in the middle of a directory.
-- `depth-estimate` refuses an output directory in which a rendering would overwrite its own input image. An output
-  directory that is a file is an argument error.
-- DPT checkpoints published without weights the model never uses, such as `Intel/dpt-large`, load with ModelLoader after
-  0.1.1, which refuses checkpoints that lack weights.
-- `~` in the path of an export directory is expanded, as in that of a checkpoint.
+- `depth-estimate` refuses an output directory in which a result would overwrite one of the input images, such as
+  `a.png` next to `A.jpg` where the file system ignores case, and, on every system, images whose names differ only in
+  case or Unicode normalization. An output directory that is a file or cannot be written to is an argument error.
+- Prompt Depth Anything in bfloat16 or float16 returned NaN for every pixel when the prompt depth was nearly flat, such
+  as a wall at 2.000 to 2.003 m. Its output is now scaled to meters in float32, which also makes half precision more
+  accurate.
+- `PromptDepth` copies its array as float32. Rotated or flipped arrays and arrays in another byte order failed inside
+  PyTorch, a sensor buffer reused before the estimation changed the prompt, and float64 values that float32 cannot tell
+  apart gave NaN.
+- `~` in the path of an export directory is expanded, as in that of a checkpoint, when exporting and when loading.
 - `examples/prompt_depth.py` keeps a dot in `OUTPUT_STEM`, and creates its directory before the model runs.
 
 ### Changed

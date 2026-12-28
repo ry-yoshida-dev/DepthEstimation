@@ -175,10 +175,14 @@ def test_the_license_of_the_weights_reaches_the_estimator_of_an_export(tmp_path:
     assert EstimatorLoader.load(dataclasses.replace(exported, weights=licensed)).license is License.MIT
 
 
-def test_an_export_below_the_home_directory_is_found(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_an_export_below_the_home_directory_is_written_and_found(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     settings: EstimatorSettings = TinyCheckpoint.GLPN.settings(tmp_path / "checkpoint")
-    DepthExporter().export(settings, tmp_path / "export")
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    DepthExporter().export(settings, Path("~/export"))
+    assert not (tmp_path / "~").exists()
     estimator: DepthEstimator = EstimatorLoader.load(onnx_settings(settings, Path("~/export")))
     assert estimator.settings.weights.name == "~/export"
 

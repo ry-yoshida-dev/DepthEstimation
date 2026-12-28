@@ -236,6 +236,48 @@ def test_images_are_never_overwritten_by_their_depth(
     assert (tmp_path / name).read_bytes() == before
 
 
+@pytest.mark.parametrize("output_name", ["a.png", "a.npy"])
+def test_no_image_is_overwritten_by_the_depth_of_another(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], output_name: str
+) -> None:
+    write_images(tmp_path / "in", ["a.jpg", "b.png"])
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / output_name).symlink_to(tmp_path / "in" / "b.png")
+    before: bytes = (tmp_path / "in" / "b.png").read_bytes()
+    with pytest.raises(SystemExit):
+        run(tmp_path / "in", "--preset", "dpt/vit_large", "--output-directory", tmp_path / "out")
+    assert "would overwrite the image" in capsys.readouterr().err
+    assert (tmp_path / "in" / "b.png").read_bytes() == before
+    assert StubEstimator.received_settings == []
+
+
+@pytest.mark.parametrize(("first", "second"), [("IMG", "img"), ("\u00e9", "e\u0301")])
+def test_images_whose_results_some_file_systems_take_for_one_stop_before_loading(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], first: str, second: str
+) -> None:
+    write_images(tmp_path / "x", [f"{first}.png"])
+    write_images(tmp_path / "y", [f"{second}.png"])
+    with pytest.raises(SystemExit):
+        run(tmp_path / "x", tmp_path / "y", "--preset", "dpt/vit_large", "--output-directory", tmp_path / "out")
+    assert "overwrite each other" in capsys.readouterr().err
+    assert StubEstimator.received_settings == []
+    assert not (tmp_path / "out").exists()
+
+
+def test_an_unwritable_output_directory_stops_before_loading(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def refuse(prefix: str | None = None, *, dir: Path) -> None:
+        raise PermissionError(13, "Permission denied", str(dir))
+
+    write_images(tmp_path, ["a.png"])
+    monkeypatch.setattr("depth_estimation.cli.command.TemporaryDirectory", refuse)
+    with pytest.raises(SystemExit):
+        run(tmp_path / "a.png", "--preset", "dpt/vit_large", "--output-directory", tmp_path / "out")
+    assert "Permission denied" in capsys.readouterr().err
+    assert StubEstimator.received_settings == []
+
+
 def test_an_output_directory_that_is_a_file_is_an_argument_error(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

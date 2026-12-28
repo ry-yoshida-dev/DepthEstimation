@@ -122,13 +122,31 @@ def test_depth_pro_scales_by_focal_length_and_reports_camera() -> None:
     assert depth_map.focal_length_pixels == pytest.approx(32.0)
 
 
-def test_prompt_depth_reaches_the_model_in_meters() -> None:
+def test_prompt_depth_reaches_the_model_normalized_and_scales_its_output() -> None:
     estimator, model = build_estimator(DepthBackend.PROMPT_DEPTH_ANYTHING, PromptDepthAnythingImageProcessor())
-    meters: np.ndarray[tuple[int, int], np.dtype[np.float32]] = np.array([[1.5, 3.0]], dtype=np.float32)
-    estimator._estimate_mini_batch([Image.new("RGB", (28, 28))], [PromptDepth(meters)])
+    image: Image.Image = Image.new("RGB", (28, 28))
+    prompts: list[PromptDepth | None] = [
+        PromptDepth(np.array([[0.0, 1.0]], dtype=np.float32)),
+        PromptDepth(np.array([[1.5, 3.5]], dtype=np.float32)),
+    ]
+    unscaled, scaled = estimator._estimate_mini_batch([image, image], prompts)
     prompt_tensor: torch.Tensor = model.received_inputs[0]["prompt_depth"]
-    assert prompt_tensor.shape == (1, 1, 1, 2)
-    assert prompt_tensor.flatten().tolist() == pytest.approx([1.5, 3.0])
+    assert prompt_tensor.shape == (2, 1, 1, 2)
+    assert prompt_tensor.flatten().tolist() == pytest.approx([0.0, 1.0, 0.0, 1.0])
+    np.testing.assert_allclose(scaled.values, unscaled.values * 2.0 + 1.5, rtol=1e-6)
+
+
+@pytest.mark.parametrize(("nearest", "farthest"), [(2.0, 2.003), (10.0, 10.02), (1.0, 4.0)])
+def test_a_nearly_flat_prompt_depth_gives_finite_depth_in_half_precision(
+    tmp_path: Path, nearest: float, farthest: float
+) -> None:
+    settings: EstimatorSettings = TinyCheckpoint.PROMPT_DEPTH_ANYTHING.settings(tmp_path)
+    prompt_depth: PromptDepth = PromptDepth(np.linspace(nearest, farthest, 48, dtype=np.float32).reshape(6, 8))
+    image: Image.Image = Image.fromarray(np.random.default_rng(0).integers(0, 256, (60, 80, 3), dtype=np.uint8))
+    expected: DepthMap = EstimatorLoader.load(settings).estimate(image, prompt_depth)
+    half: RuntimeSettings = replace(settings.execution, precision=Precision.BFLOAT16)
+    depth_map: DepthMap = EstimatorLoader.load(replace(settings, execution=half)).estimate(image, prompt_depth)
+    np.testing.assert_allclose(depth_map.values, expected.values, rtol=0.0, atol=0.02 * (farthest - nearest))
 
 
 def test_images_with_differently_sized_prompts_do_not_share_a_forward_pass() -> None:
@@ -139,6 +157,19 @@ def test_images_with_differently_sized_prompts_do_not_share_a_forward_pass() -> 
     ]
     estimator._estimate_mini_batch([Image.new("RGB", (28, 28)), Image.new("RGB", (28, 28))], prompts)
     assert len(model.batch_shapes) == 2
+
+
+def test_every_image_of_a_mini_batch_is_scaled_by_its_own_prompt(tmp_path: Path) -> None:
+    estimator: DepthEstimator = EstimatorLoader.load(TinyCheckpoint.PROMPT_DEPTH_ANYTHING.settings(tmp_path))
+    random: np.random.Generator = np.random.default_rng(0)
+    images: list[Image.Image] = [
+        Image.fromarray(random.integers(0, 256, (*size, 3), dtype=np.uint8)) for size in ((40, 50), (60, 40), (40, 50))
+    ]
+    prompts: list[PromptDepth] = [
+        PromptDepth(np.array([[scale, 3.0 * scale]], dtype=np.float32)) for scale in (1.0, 5.0, 20.0)
+    ]
+    for depth_map, image, prompt in zip(estimator.estimate_images(images, prompts), images, prompts, strict=True):
+        np.testing.assert_allclose(depth_map.values, estimator.estimate(image, prompt).values, rtol=1e-4)
 
 
 def tiny_settings(directory: Path, backend: DepthBackend, depth_kind: DepthKind) -> EstimatorSettings:
@@ -196,7 +227,7 @@ def test_every_architecture_estimates_images_of_different_sizes(tmp_path: Path, 
 
 def test_zoedepth_chooses_the_depth_range_of_each_image_not_of_the_batch(tmp_path: Path) -> None:
     settings: EstimatorSettings = TinyCheckpoint.ZOEDEPTH_TWO_DOMAINS.settings(tmp_path)
-    images: list[Image.Image] = [Image.new("RGB", (64, 48), (level,) * 3) for level in (0, 255, 0)]
+    images: list[Image.Image] = [Image.new("RGB", (64, 48), (level,) * 3) for level in (0, 255, 20)]
     model: ZoeDepthForDepthEstimation = ZoeDepthForDepthEstimation.from_pretrained(tmp_path)
     pixels: torch.Tensor = ZoeDepthImageProcessor.from_pretrained(tmp_path)(images=images[:2], return_tensors="pt")[
         "pixel_values"
@@ -222,6 +253,7 @@ def test_zoedepth_chooses_the_depth_range_of_each_image_not_of_the_batch(tmp_pat
     estimator: DepthEstimator = EstimatorLoader.load(settings)
     alone: list[DepthMap] = [estimator.estimate(image) for image in images]
     assert alone[1].values.mean() > 2.0 * alone[0].values.mean()
+    assert not np.allclose(alone[0].values, alone[2].values, rtol=1e-3)
     for depth_map, expected in zip(estimator.estimate_images(images), alone, strict=True):
         np.testing.assert_allclose(depth_map.values, expected.values, rtol=1e-4)
 
