@@ -23,6 +23,8 @@ Needs InferenceEngine 0.7.0.
   stopping in the middle of a directory.
 - `depth-estimate` refuses an output directory in which a rendering would overwrite its own input image. An output
   directory that is a file is an argument error.
+- DPT checkpoints published without weights the model never uses, such as `Intel/dpt-large`, load with ModelLoader after
+  0.1.1, which refuses checkpoints that lack weights.
 - `~` in the path of an export directory is expanded, as in that of a checkpoint.
 - `examples/prompt_depth.py` keeps a dot in `OUTPUT_STEM`, and creates its directory before the model runs.
 
