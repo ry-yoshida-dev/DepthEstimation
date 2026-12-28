@@ -74,7 +74,7 @@ class EstimatorLoader:
 
     @staticmethod
     def _load_export(settings: EstimatorSettings, model_downloader: ModelDownloader) -> DepthEstimator:
-        directory: Path = Path(settings.weights.name)
+        directory: Path = Path(settings.weights.name).expanduser()
         exported_models: ExportedDepthModels = ExportedDepthModels.read(directory)
         exported_models.check_runtime(settings.execution.runtime, directory)
         for name, exported, requested in (

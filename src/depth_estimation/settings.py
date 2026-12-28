@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 
-from inference_engine import RuntimeSettings
+from inference_engine import Precision, RuntimeSettings
 from model_downloader import WeightsSettings
 
 from .backend import DepthBackend
@@ -28,7 +28,8 @@ class EstimatorSettings:
     Raises
     ------
     ValueError
-        If the backend cannot output ``depth_kind``.
+        If the backend cannot output ``depth_kind``, or ``execution.precision`` is float16 for a backend that overflows
+        in it.
     """
 
     backend: DepthBackend
@@ -41,4 +42,9 @@ class EstimatorSettings:
             raise ValueError(
                 f"{self.backend} cannot output {self.depth_kind} depth. "
                 + f"supported: {sorted(kind.value for kind in self.backend.supported_depth_kinds)}"
+            )
+        if self.execution.precision is Precision.FLOAT16 and not self.backend.is_float16_supported:
+            raise ValueError(
+                f"{self.backend} overflows in {Precision.FLOAT16} and gives NaN; use {Precision.BFLOAT16} or "
+                + f"{Precision.FLOAT32}."
             )

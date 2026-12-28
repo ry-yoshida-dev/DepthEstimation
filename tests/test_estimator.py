@@ -8,6 +8,7 @@ from inference_engine import ModelRuntime, RuntimeSettings
 from license_kit import UNDECLARED_LICENSE
 from model_downloader import WeightsSettings
 from PIL import Image
+from transformers import DPTImageProcessor
 
 from depth_estimation import DepthBackend, DepthEstimator, DepthKind, DepthMap, EstimatorSettings, PromptDepth
 from depth_estimation.loading import DepthProcessor
@@ -39,7 +40,7 @@ def build_estimator(backend: DepthBackend = DepthBackend.DPT, batch_size: int = 
             depth_kind=DepthKind.METRIC,
             execution=RuntimeSettings(batch_size=batch_size),
         ),
-        processor=cast(DepthProcessor, None),
+        processor=cast(DepthProcessor, DPTImageProcessor()),
         model=cast(ModelRuntime, None),
         license=UNDECLARED_LICENSE,
     )
@@ -70,6 +71,14 @@ def test_transparency_is_composited_over_white() -> None:
 def test_high_bit_depth_images_are_rejected() -> None:
     with pytest.raises(ValueError, match="high-bit-depth"):
         build_estimator().estimate(Image.fromarray(np.zeros((2, 2), dtype=np.uint16)))
+
+
+def test_a_high_bit_depth_image_is_rejected_before_the_others_are_estimated() -> None:
+    estimator: StubEstimator = build_estimator()
+    deep: Image.Image = Image.fromarray(np.zeros((2, 2), dtype=np.uint16))
+    with pytest.raises(ValueError, match="high-bit-depth"):
+        estimator.estimate_images([Image.new("RGB", (2, 2))] * 4 + [deep])
+    assert estimator.mini_batch_sizes == []
 
 
 def test_stream_is_read_one_mini_batch_at_a_time() -> None:

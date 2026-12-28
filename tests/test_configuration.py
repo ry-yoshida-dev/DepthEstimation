@@ -7,6 +7,7 @@ from inference_engine import (
     Device,
     OnnxAccelerator,
     OnnxRuntimeOptions,
+    Precision,
     RuntimeKind,
     RuntimeSettings,
     TritonProtocol,
@@ -84,6 +85,24 @@ def test_invalid_settings_raise() -> None:
         EstimatorSettings(
             backend=DepthBackend.ZOEDEPTH, weights=WeightsSettings(name="x"), depth_kind=DepthKind.RELATIVE_INVERSE
         )
+
+
+@pytest.mark.parametrize("backend", list(DepthBackend))
+def test_float16_is_refused_where_it_overflows(backend: DepthBackend) -> None:
+    def settings(precision: Precision) -> EstimatorSettings:
+        return EstimatorSettings(
+            backend=backend,
+            weights=WeightsSettings(name="x"),
+            depth_kind=DepthKind.METRIC,
+            execution=RuntimeSettings(precision=precision),
+        )
+
+    settings(Precision.BFLOAT16)
+    if backend in {DepthBackend.ZOEDEPTH, DepthBackend.TIPSV2_DPT}:
+        with pytest.raises(ValueError, match="overflows in float16"):
+            settings(Precision.FLOAT16)
+    else:
+        settings(Precision.FLOAT16)
 
 
 def test_every_preset_but_glpn_names_a_pinned_checkpoint_of_its_backend() -> None:

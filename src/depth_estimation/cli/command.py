@@ -1,17 +1,19 @@
 import argparse
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import ClassVar, TextIO
 
 import numpy as np
 import yaml
-from image_container import HighBitDepth, ImageExtension, ImageFormat, ImageIterator
+from image_container import HighBitDepth, ImageExtension, ImageFormat, ImageIterator, SkippedImageFile
 from inference_engine import Device, Precision, RuntimeKind, RuntimeSettings
 from model_downloader import WeightsSettings
+from PIL import Image
 
 from ..backend import DepthBackend
+from ..estimator import DepthEstimator
 from ..estimator_loader import EstimatorLoader
 from ..presets import ESTIMATOR_PRESETS
 from ..results import DepthKind, DepthMap
@@ -27,8 +29,8 @@ class EstimateCommand:
     ``--runtime`` where the weights are an export); ``--batch-size``, ``--device`` and ``--precision`` override them.
     Each image gets ``<stem>.npy`` with the raw depth values and ``<stem>.png`` with the depth in the Turbo colormap in
     the output directory. Images are read one mini-batch at a time, upright as their EXIF orientation says; files that
-    cannot be used are reported on the error stream and skipped. Invalid arguments are reported before the model is
-    loaded.
+    cannot be read or that the model cannot take are reported on the error stream and skipped. Invalid arguments are
+    reported before the model is loaded.
 
     Prompt Depth Anything needs a prompt depth per image, so it is available through the Python API only.
 
@@ -94,13 +96,15 @@ class EstimateCommand:
                 warnings=warnings,
             )
             images.check_distinct_stems(images.paths)
+            output_directory: Path = namespace.output_directory
+            cls._check_images_are_kept(images.paths, output_directory)
             settings: EstimatorSettings = cls._settings(parser, namespace)
+            output_directory.mkdir(parents=True, exist_ok=True)
         except (OSError, KeyError, TypeError, ValueError) as error:
             # str() of a KeyError is the repr of its message.
             parser.error(str(error.args[0] if isinstance(error, KeyError) else error))
-        output_directory: Path = namespace.output_directory
-        output_directory.mkdir(parents=True, exist_ok=True)
-        for depth_map in EstimatorLoader.load(settings).iter_estimate_images(image.to_PIL() for image in images):
+        estimator: DepthEstimator = EstimatorLoader.load(settings)
+        for depth_map in estimator.iter_estimate_images(cls._usable_images(images, estimator, warnings)):
             path: Path = Path(images.pending_paths.popleft())
             np.save(output_directory / f"{path.stem}.npy", depth_map.values)
             depth_map.to_colored_image().save(output_directory / f"{path.stem}.png")
@@ -108,6 +112,28 @@ class EstimateCommand:
             output.flush()
         if images.skipped:
             warnings.write(f"skipped {len(images.skipped)} of {len(images)} image files.\n")
+
+    @staticmethod
+    def _check_images_are_kept(paths: Sequence[str], output_directory: Path) -> None:
+        for path in map(Path, paths):
+            rendering: Path = output_directory / f"{path.stem}.png"
+            # Comparing the files, not their names, covers file systems that ignore case, and links.
+            if rendering.exists() and rendering.samefile(path):
+                raise ValueError(f"{rendering} would overwrite the image; choose another --output-directory.")
+
+    @staticmethod
+    def _usable_images(images: ImageIterator, estimator: DepthEstimator, warnings: TextIO) -> Iterator[Image.Image]:
+        for container in images:
+            image: Image.Image = container.to_PIL()
+            try:
+                estimator.check_image(image)
+            except ValueError as error:
+                # Reported like the files the iterator cannot read; this one is the last it queued.
+                skipped: SkippedImageFile = SkippedImageFile(path=images.pending_paths.pop(), reason=str(error))
+                images.skipped.append(skipped)
+                warnings.write(f"skipping {skipped.path}: {skipped.reason}\n")
+                continue
+            yield image
 
     @classmethod
     def _parser(cls) -> argparse.ArgumentParser:
