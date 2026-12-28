@@ -147,8 +147,7 @@ def test_config_file_is_read(tmp_path: Path) -> None:
         ("estimator: {backend: 1, weights: {name: x}, depth_kind: metric}", "is malformed"),
         ("estimator: {backend: null, weights: {name: x}, depth_kind: metric}", "is malformed"),
         ("estimator: {backend: dpt, weights: {name: 1}, depth_kind: metric}", "is malformed"),
-        # DictConfigHandler after 0.3.0 reports the YAML error itself; either way the file is named.
-        ("estimator: {backend: dpt", "settings.yaml is "),
+        ("estimator: {backend: dpt", "settings.yaml is not YAML in UTF-8"),
         ("estimator: {backend: dpt, weights: {name: x}}", "Missing value for field depth_kind"),
         ("estimator: {backend: dpt, weights: {name: x}, depth_kind: metric, typo: 1}", "Unexpected keys"),
         ("other: {}", "'estimator' not found"),
