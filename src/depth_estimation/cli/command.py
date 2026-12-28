@@ -1,8 +1,12 @@
 import argparse
+import os
 import sys
+import unicodedata
+from collections import defaultdict
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import ClassVar, TextIO
 
 import numpy as np
@@ -100,26 +104,61 @@ class EstimateCommand:
             cls._check_images_are_kept(images.paths, output_directory)
             settings: EstimatorSettings = cls._settings(parser, namespace)
             output_directory.mkdir(parents=True, exist_ok=True)
+            cls._check_outputs_are_distinct(images.paths, output_directory)
         except (OSError, KeyError, TypeError, ValueError) as error:
             # str() of a KeyError is the repr of its message.
             parser.error(str(error.args[0] if isinstance(error, KeyError) else error))
         estimator: DepthEstimator = EstimatorLoader.load(settings)
         for depth_map in estimator.iter_estimate_images(cls._usable_images(images, estimator, warnings)):
             path: Path = Path(images.pending_paths.popleft())
-            np.save(output_directory / f"{path.stem}.npy", depth_map.values)
-            depth_map.to_colored_image().save(output_directory / f"{path.stem}.png")
+            values_path, rendering_path = cls._output_paths(path, output_directory)
+            np.save(values_path, depth_map.values)
+            depth_map.to_colored_image().save(rendering_path)
             output.write(cls._summary(path, depth_map))
             output.flush()
         if images.skipped:
             warnings.write(f"skipped {len(images.skipped)} of {len(images)} image files.\n")
 
     @staticmethod
-    def _check_images_are_kept(paths: Sequence[str], output_directory: Path) -> None:
+    def _output_paths(path: Path, output_directory: Path) -> tuple[Path, Path]:
+        return output_directory / f"{path.stem}.npy", output_directory / f"{path.stem}.png"
+
+    @classmethod
+    def _check_images_are_kept(cls, paths: Sequence[str], output_directory: Path) -> None:
+        # Comparing the files, not their names, covers file systems that ignore case, and links.
+        images: dict[tuple[int, int], str] = {}
+        for path in paths:
+            status: os.stat_result = Path(path).stat()
+            images[status.st_dev, status.st_ino] = path
+        for image_path in map(Path, paths):
+            for output_path in cls._output_paths(image_path, output_directory):
+                if output_path.exists():
+                    replaced: os.stat_result = output_path.stat()
+                    image: str | None = images.get((replaced.st_dev, replaced.st_ino))
+                    if image is not None:
+                        raise ValueError(
+                            f"{output_path} would overwrite the image {image}; choose another --output-directory."
+                        )
+
+    @staticmethod
+    def _check_outputs_are_distinct(paths: Sequence[str], output_directory: Path) -> None:
+        stems: defaultdict[str, list[str]] = defaultdict(list)
         for path in map(Path, paths):
-            rendering: Path = output_directory / f"{path.stem}.png"
-            # Comparing the files, not their names, covers file systems that ignore case, and links.
-            if rendering.exists() and rendering.samefile(path):
-                raise ValueError(f"{rendering} would overwrite the image; choose another --output-directory.")
+            stems[unicodedata.normalize("NFC", path.stem).casefold()].append(path.stem)
+        # Whether names differing in case or Unicode form are one file depends on the file system, so it is asked.
+        # Creating the directory also finds out before the model is loaded that nothing can be written.
+        with TemporaryDirectory(dir=output_directory) as probe_directory:
+            for similar_stems in stems.values():
+                if len(similar_stems) == 1:
+                    continue
+                for stem in similar_stems:
+                    probe: Path = Path(probe_directory, stem)
+                    if probe.exists():
+                        raise ValueError(
+                            f"images would overwrite each other's output, sharing the names {similar_stems} in "
+                            + f"{output_directory}."
+                        )
+                    probe.touch()
 
     @staticmethod
     def _usable_images(images: ImageIterator, estimator: DepthEstimator, warnings: TextIO) -> Iterator[Image.Image]:
