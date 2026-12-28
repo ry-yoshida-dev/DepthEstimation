@@ -9,7 +9,7 @@ import torch
 from ...backend import DepthBackend
 
 
-class SymbolicSize:
+class SizeCastPatcher:
     """
     Keeps the image size open while a model is traced, for the families whose code would fix it.
 
@@ -27,7 +27,7 @@ class SymbolicSize:
 
     @classmethod
     @contextmanager
-    def kept_open(cls, model: torch.nn.Module, backend: DepthBackend) -> Generator[None]:
+    def patched(cls, model: torch.nn.Module, backend: DepthBackend) -> Generator[None]:
         """
         Replace the cast in the module that defines the model until the context ends; other families are untouched.
 

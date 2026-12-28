@@ -7,9 +7,9 @@ Pinned to the commits read in December 2026, with the files ``from_pretrained`` 
 """
 
 from license_kit import License, WorkOrigin
-from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersPublisher
+from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersWeightsFactory
 
-_TIPSV2: TransformersPublisher = TransformersPublisher(
+_TIPSV2: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="google",
     origin=WorkOrigin(
         authors="Bingyi Cao et al., Google DeepMind",

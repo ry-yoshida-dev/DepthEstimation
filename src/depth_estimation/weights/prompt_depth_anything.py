@@ -9,19 +9,19 @@ Pinned to the commits read in December 2026, with the files ``from_pretrained`` 
 """
 
 from license_kit import DatasetTerms, License, LicenseCombination, WorkOrigin
-from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersPublisher
+from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersWeightsFactory
 
 _ORIGIN: WorkOrigin = WorkOrigin(
     authors="Haotong Lin et al.",
     project_url="https://github.com/DepthAnything/PromptDA",
     paper_url="https://arxiv.org/abs/2412.14015",
 )
-_SMALL: TransformersPublisher = TransformersPublisher(
+_SMALL: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="depth-anything",
     origin=_ORIGIN,
     weights_license=License.APACHE_2_0,
 )
-_LARGE: TransformersPublisher = TransformersPublisher(
+_LARGE: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="depth-anything",
     origin=_ORIGIN,
     weights_license=LicenseCombination(parts=(License.APACHE_2_0, License.CC_BY_NC_4_0)),

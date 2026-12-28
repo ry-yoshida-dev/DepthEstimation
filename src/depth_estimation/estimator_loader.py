@@ -2,7 +2,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
-from inference_engine import RuntimeKind, TorchModelRuntime, TorchRuntime
+from inference_engine import RuntimeKind, TorchDevicePlacement, TorchModelRuntime
 from license_kit import LicenseExpression
 from model_downloader import ModelDownloader
 from model_loader.transformers import TransformersLoader
@@ -59,12 +59,14 @@ class EstimatorLoader:
         match settings.execution.runtime:
             case RuntimeKind.PYTORCH:
                 license: LicenseExpression = downloader.check_use(settings.backend.weights, settings.weights)
-                runtime: TorchRuntime = TorchRuntime(settings.execution.device, settings.execution.precision)
+                placement: TorchDevicePlacement = TorchDevicePlacement(
+                    settings.execution.device, settings.execution.precision
+                )
                 model, processor = CheckpointLoader.load(settings, downloader)
                 return DepthEstimator(
                     settings=settings,
                     processor=processor,
-                    model=TorchModelRuntime(model, runtime, model.input_names, model.output_names),
+                    model=TorchModelRuntime(model, placement, model.input_names, model.output_names),
                     license=license,
                 )
             case RuntimeKind.ONNX | RuntimeKind.TRITON:

@@ -8,8 +8,8 @@ from ...backend import DepthBackend
 from ...loading import CheckpointLoader
 from ...settings import EstimatorSettings
 from ..manifest import DepthExportManifest
+from .size_cast_patcher import SizeCastPatcher
 from .source import DepthOnnxSource
-from .symbolic_size import SymbolicSize
 
 
 class DepthExporter:
@@ -85,7 +85,7 @@ class DepthExporter:
             settings, ModelDownloader() if model_downloader is None else model_downloader
         )
         targets: OnnxExportSettings = OnnxExportSettings() if export_settings is None else export_settings
-        with SymbolicSize.kept_open(model.model, settings.backend):
+        with SizeCastPatcher.patched(model.model, settings.backend):
             return targets.exporter(directory, settings.weights.name).export_checkpoint(
                 DepthOnnxSource(settings=settings, model=model, processor=processor)
             )

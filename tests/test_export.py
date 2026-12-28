@@ -33,7 +33,7 @@ from depth_estimation import (
     PromptDepth,
 )
 from depth_estimation.export import DepthExportManifest
-from depth_estimation.export.onnx.symbolic_size import SymbolicSize
+from depth_estimation.export.onnx.size_cast_patcher import SizeCastPatcher
 
 URL: str = "localhost:8000"
 EXPORTABLE: list[TinyCheckpoint] = [
@@ -71,7 +71,7 @@ def test_the_cast_of_transformers_is_replaced_during_the_trace_only() -> None:
         model: PreTrainedModel = checkpoint.model()
         module: ModuleType = sys.modules[type(model).__module__]
         before: list[object] = [vars(module).get(name) for name in names]
-        with SymbolicSize.kept_open(model, checkpoint.backend):
+        with SizeCastPatcher.patched(model, checkpoint.backend):
             assert [vars(module).get(name) for name in names] != before
         assert [vars(module).get(name) for name in names] == before
 

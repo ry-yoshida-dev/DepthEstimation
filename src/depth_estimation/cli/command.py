@@ -7,7 +7,7 @@ from typing import ClassVar, TextIO
 
 import numpy as np
 import yaml
-from image_container import Extention, HighBitDepth, ImageFormat, ImageIterator
+from image_container import HighBitDepth, ImageExtension, ImageFormat, ImageIterator
 from inference_engine import Device, Precision, RuntimeKind, RuntimeSettings
 from model_downloader import WeightsSettings
 
@@ -35,14 +35,14 @@ class EstimateCommand:
     Installed as the ``depth-estimate`` script.
     """
 
-    IMAGE_EXTENSIONS: ClassVar[tuple[Extention, ...]] = (
-        Extention.JPG,
-        Extention.JPEG,
-        Extention.PNG,
-        Extention.BMP,
-        Extention.WEBP,
-        Extention.GIF,
-        Extention.TIFF,
+    IMAGE_EXTENSIONS: ClassVar[tuple[ImageExtension, ...]] = (
+        ImageExtension.JPG,
+        ImageExtension.JPEG,
+        ImageExtension.PNG,
+        ImageExtension.BMP,
+        ImageExtension.WEBP,
+        ImageExtension.GIF,
+        ImageExtension.TIFF,
     )
 
     @classmethod

@@ -38,6 +38,12 @@ written by 0.1.0 still load, and results are the same.
     Google Colab secrets are no longer used;
   - a token variable with whitespace inside the token raises `ValueError`;
   - `~` in the path of a local checkpoint is expanded.
+- **Breaking:** `SymbolicSize`, a helper of the ONNX export, is named after what it does; exports are the same.
+
+  | Before | Now |
+  | --- | --- |
+  | `SymbolicSize.kept_open(model, backend)` | `SizeCastPatcher.patched(model, backend)` |
+  | `depth_estimation.backends.export.symbolic_size` | `depth_estimation.export.onnx.size_cast_patcher` |
 
 ### Removed
 

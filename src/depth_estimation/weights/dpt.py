@@ -9,9 +9,9 @@ Pinned to the commits read in December 2026, with the files ``from_pretrained`` 
 """
 
 from license_kit import DatasetTerms, License, WorkOrigin
-from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersPublisher
+from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersWeightsFactory
 
-_DPT: TransformersPublisher = TransformersPublisher(
+_DPT: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="Intel",
     origin=WorkOrigin(
         authors="René Ranftl et al., Intel Labs",
@@ -20,7 +20,7 @@ _DPT: TransformersPublisher = TransformersPublisher(
     ),
     weights_license=License.APACHE_2_0,
 )
-_MIDAS: TransformersPublisher = TransformersPublisher(
+_MIDAS: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="Intel",
     origin=WorkOrigin(
         authors="Reiner Birkl et al., Intel Labs",

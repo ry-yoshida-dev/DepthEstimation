@@ -17,7 +17,7 @@ Pinned to the commits read in December 2026, with the files ``from_pretrained`` 
 """
 
 from license_kit import DatasetTerms, License, LicenseCombination, WorkOrigin
-from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersPublisher
+from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersWeightsFactory
 
 _V2_ORIGIN: WorkOrigin = WorkOrigin(
     authors="Lihe Yang et al.",
@@ -29,7 +29,7 @@ _DISTILL_ORIGIN: WorkOrigin = WorkOrigin(
     project_url="https://github.com/Westlake-AGI-Lab/Distill-Any-Depth",
     paper_url="https://arxiv.org/abs/2502.19204",
 )
-_V1: TransformersPublisher = TransformersPublisher(
+_V1: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="LiheYoung",
     origin=WorkOrigin(
         authors="Lihe Yang et al.",
@@ -38,27 +38,27 @@ _V1: TransformersPublisher = TransformersPublisher(
     ),
     weights_license=License.APACHE_2_0,
 )
-_V2_SMALL: TransformersPublisher = TransformersPublisher(
+_V2_SMALL: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="depth-anything",
     origin=_V2_ORIGIN,
     weights_license=License.APACHE_2_0,
 )
-_V2: TransformersPublisher = TransformersPublisher(
+_V2: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="depth-anything",
     origin=_V2_ORIGIN,
     weights_license=License.CC_BY_NC_4_0,
 )
-_V2_METRIC: TransformersPublisher = TransformersPublisher(
+_V2_METRIC: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="depth-anything",
     origin=_V2_ORIGIN,
     weights_license=LicenseCombination(parts=(License.APACHE_2_0, License.CC_BY_NC_4_0)),
 )
-_DISTILL_SMALL: TransformersPublisher = TransformersPublisher(
+_DISTILL_SMALL: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="xingyang1",
     origin=_DISTILL_ORIGIN,
     weights_license=LicenseCombination(parts=(License.MIT, License.APACHE_2_0)),
 )
-_DISTILL_LARGE: TransformersPublisher = TransformersPublisher(
+_DISTILL_LARGE: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="xingyang1",
     origin=_DISTILL_ORIGIN,
     weights_license=LicenseCombination(parts=(License.MIT, License.CC_BY_NC_4_0)),

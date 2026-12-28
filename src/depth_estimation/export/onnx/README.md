@@ -10,4 +10,4 @@ Export of a checkpoint to an ONNX file, or to a model repository a Triton server
 | --------- | ----------- |
 | [exporter.py](./exporter.py) | `DepthExporter`: loads a checkpoint and exports it. |
 | [source.py](./source.py) | `DepthOnnxSource`: the model of a checkpoint, the inputs it is traced on and what is saved with it. |
-| [symbolic_size.py](./symbolic_size.py) | `SymbolicSize`: keeps the image size of Depth Anything models open while they are traced. |
+| [size_cast_patcher.py](./size_cast_patcher.py) | `SizeCastPatcher`: keeps the image size of Depth Anything models open while they are traced. |

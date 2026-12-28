@@ -4,7 +4,7 @@ from typing import cast
 import numpy as np
 import pytest
 import torch
-from inference_engine import Device, Precision, RuntimeSettings, TorchModelRuntime, TorchRuntime
+from inference_engine import Device, Precision, RuntimeSettings, TorchDevicePlacement, TorchModelRuntime
 from license_kit import UNDECLARED_LICENSE
 from model_downloader import WeightsSettings
 from PIL import Image
@@ -67,7 +67,7 @@ def build_estimator(
     model: BrightnessDepthModel = BrightnessDepthModel()
     depth_model: DepthModel = DepthModel(cast(PreTrainedModel, model), backend)
     runtime: TorchModelRuntime = TorchModelRuntime(
-        depth_model, TorchRuntime(Device.CPU, precision), depth_model.input_names, depth_model.output_names
+        depth_model, TorchDevicePlacement(Device.CPU, precision), depth_model.input_names, depth_model.output_names
     )
     estimator: DepthEstimator = DepthEstimator(
         settings=settings, processor=cast(DepthProcessor, processor), model=runtime, license=UNDECLARED_LICENSE
