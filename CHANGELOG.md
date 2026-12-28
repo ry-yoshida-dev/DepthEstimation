@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 InferenceEngine 0.4.0, ModelDownloader 0.4.0 and LicenseKit 0.4.0 or newer are needed. Export directories
 written by 0.1.0 still load, and results are the same.
 
