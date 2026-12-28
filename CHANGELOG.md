@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-Needs InferenceEngine 0.7.0 and ImageContainer 0.5.1.
+Needs InferenceEngine 0.7.0, ImageContainer 0.5.1 and DictConfigHandler 0.3.1.
 
 ### Added
 
