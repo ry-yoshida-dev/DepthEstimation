@@ -6,6 +6,32 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `DepthEstimator.check_image` tells from the mode and size of an image whether the model can take it.
+- `DepthBackend.is_float16_supported`.
+
+### Fixed
+
+- ZoeDepth checkpoints with several depth ranges (`zoedepth/nyu_kitti`) chose one range for the whole mini-batch, so
+  outdoor images next to indoor ones got indoor depth. The range is now chosen for each image, and results no longer
+  depend on the batch size.
+- `estimate_images` checks every image before the first one is estimated; an unusable last image wasted the work.
+- `depth-estimate` skips and reports images the model cannot take, such as sides below 32 pixels with GLPN, instead of
+  stopping in the middle of a directory.
+- `depth-estimate` refuses an output directory in which a rendering would overwrite its own input image. An output
+  directory that is a file is an argument error.
+- `~` in the path of an export directory is expanded, as in that of a checkpoint.
+- `examples/prompt_depth.py` keeps a dot in `OUTPUT_STEM`, and creates its directory before the model runs.
+
+### Changed
+
+- **Breaking:** settings with float16 for `zoedepth` and `tipsv2_dpt` raise `ValueError`. Both overflow in float16 and
+  returned NaN, TIPSv2 for every pixel; use bfloat16.
+- **Breaking:** images too small or too elongated for a processor raise `ValueError` naming their size, where ZoeDepth
+  raised `RuntimeError`.
+- **Breaking:** `PromptDepth.from_image` refuses palette images, whose palette indices it took for depth.
+
 ## [0.3.0] - 2026-12-28
 
 Needs InferenceEngine 0.6.0.

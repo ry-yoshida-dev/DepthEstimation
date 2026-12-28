@@ -25,6 +25,7 @@ from use_policies import COMMERCIAL
 
 from depth_estimation import (
     DepthBackend,
+    DepthEstimator,
     DepthExporter,
     DepthKind,
     DepthMap,
@@ -172,6 +173,14 @@ def test_the_license_of_the_weights_reaches_the_estimator_of_an_export(tmp_path:
     exported: EstimatorSettings = onnx_settings(settings, tmp_path / "export")
     licensed: WeightsSettings = dataclasses.replace(exported.weights, license=License.MIT)
     assert EstimatorLoader.load(dataclasses.replace(exported, weights=licensed)).license is License.MIT
+
+
+def test_an_export_below_the_home_directory_is_found(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    settings: EstimatorSettings = TinyCheckpoint.GLPN.settings(tmp_path / "checkpoint")
+    DepthExporter().export(settings, tmp_path / "export")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    estimator: DepthEstimator = EstimatorLoader.load(onnx_settings(settings, Path("~/export")))
+    assert estimator.settings.weights.name == "~/export"
 
 
 def test_the_use_policy_is_checked_before_an_export(tmp_path: Path) -> None:

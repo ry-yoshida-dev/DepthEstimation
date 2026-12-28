@@ -9,7 +9,7 @@ model.
 
 | Component | Description |
 | --------- | ----------- |
-| [estimator.py](./estimator.py) | `DepthEstimator`: estimates images eagerly or streamed, with mini-batching, conversion to RGB over a white background, rejection of high bit depths and prompt depth validation. |
+| [estimator.py](./estimator.py) | `DepthEstimator`: estimates images eagerly or streamed, with mini-batching, conversion to RGB over a white background, rejection of images the model cannot take and prompt depth validation. |
 | [estimator_loader.py](./estimator_loader.py) | `EstimatorLoader`: loads the estimator of its settings, from a checkpoint or an export. |
 | [settings.py](./settings.py) | `EstimatorSettings`: backend, weights, depth kind and how the estimator runs. |
 | [presets.py](./presets.py) | `ESTIMATOR_PRESETS`: reads the packaged presets, and YAML files of the same format. |

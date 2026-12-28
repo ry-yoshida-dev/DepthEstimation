@@ -14,14 +14,16 @@ class DepthProcessor(Protocol):
     The part of a ``transformers`` depth image processor the estimators and the exporter use.
     """
 
-    def __call__(self, *, images: list[Image.Image], **kwargs: object) -> Mapping[str, Sequence[torch.Tensor]]:
+    def __call__(
+        self, *, images: list[Image.Image] | list[torch.Tensor], **kwargs: object
+    ) -> Mapping[str, Sequence[torch.Tensor]]:
         """
         Preprocess images without stacking them, since their sizes may differ.
 
         Parameters
         ----------
-        images : list[Image.Image]
-            RGB images.
+        images : list[Image.Image] | list[torch.Tensor]
+            RGB images; as tensors, uint8 of shape (3, H, W).
         **kwargs : object
             Extra inputs of the model family.
 

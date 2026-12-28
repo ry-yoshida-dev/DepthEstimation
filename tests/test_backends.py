@@ -1,19 +1,24 @@
+from dataclasses import replace
 from pathlib import Path
 from typing import cast
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 import torch
-from inference_engine import Device, Precision, RuntimeSettings, TorchDevicePlacement, TorchModelRuntime
+from array_type import UInt8Array
+from inference_engine import Device, ModelRuntime, Precision, RuntimeSettings, TorchDevicePlacement, TorchModelRuntime
 from license_kit import UNDECLARED_LICENSE
 from model_downloader import WeightsSettings
 from PIL import Image
 from tiny_checkpoint import TinyCheckpoint
 from transformers import (
+    AutoImageProcessor,
     DepthProImageProcessor,
     DPTImageProcessor,
     PreTrainedModel,
     PromptDepthAnythingImageProcessor,
+    ZoeDepthForDepthEstimation,
     ZoeDepthImageProcessor,
 )
 from transformers.modeling_outputs import DepthEstimatorOutput
@@ -167,6 +172,97 @@ def test_every_architecture_estimates_images_of_different_sizes(tmp_path: Path, 
     assert [depth_map.values.shape for depth_map in depth_maps] == [(40, 50), (60, 40), (40, 50)]
     assert all(np.isfinite(depth_map.values).all() for depth_map in depth_maps)
     np.testing.assert_allclose(depth_maps[0].values, depth_maps[2].values, rtol=1e-4, atol=1e-6)
+
+
+def test_zoedepth_chooses_the_depth_range_of_each_image_not_of_the_batch(tmp_path: Path) -> None:
+    settings: EstimatorSettings = TinyCheckpoint.ZOEDEPTH_TWO_DOMAINS.settings(tmp_path)
+    images: list[Image.Image] = [Image.new("RGB", (64, 48), (level,) * 3) for level in (0, 255, 0)]
+    model: ZoeDepthForDepthEstimation = ZoeDepthForDepthEstimation.from_pretrained(tmp_path)
+    pixels: torch.Tensor = ZoeDepthImageProcessor.from_pretrained(tmp_path)(images=images[:2], return_tensors="pt")[
+        "pixel_values"
+    ]
+    # Put the decision between the two images: dark ones get the first range, up to 10 m, bright ones up to 80 m.
+    with torch.no_grad():
+        logits: torch.Tensor = model(pixels).domain_logits
+        margins: torch.Tensor = logits[:, 1] - logits[:, 0]
+        assert margins[0] != margins[1]
+        classifier: torch.nn.Module = model.get_submodule("metric_head.mlp_classifier.linear2")
+        assert isinstance(classifier, torch.nn.Linear)
+        if margins[0] > margins[1]:
+            classifier.weight.neg_()
+            classifier.bias.neg_()
+            margins = -margins
+        classifier.bias[1] -= margins.mean()
+        # Random heads agree, whatever their range; bins further away tell them apart.
+        regressor: torch.nn.Module = model.get_submodule("metric_head.seed_bin_regressors.kitti.conv2")
+        assert isinstance(regressor, torch.nn.Conv2d)
+        assert regressor.bias is not None
+        regressor.bias += 5.0
+    model.save_pretrained(tmp_path)
+    estimator: DepthEstimator = EstimatorLoader.load(settings)
+    alone: list[DepthMap] = [estimator.estimate(image) for image in images]
+    assert alone[1].values.mean() > 2.0 * alone[0].values.mean()
+    for depth_map, expected in zip(estimator.estimate_images(images), alone, strict=True):
+        np.testing.assert_allclose(depth_map.values, expected.values, rtol=1e-4)
+
+
+@pytest.mark.parametrize(
+    ("checkpoint", "size"),
+    [
+        (TinyCheckpoint.DEPTH_ANYTHING, (900, 3)),
+        (TinyCheckpoint.PROMPT_DEPTH_ANYTHING, (3, 900)),
+        (TinyCheckpoint.GLPN, (64, 31)),
+        (TinyCheckpoint.ZOEDEPTH, (4, 4)),
+        (TinyCheckpoint.ZOEDEPTH, (4000, 12)),
+        (TinyCheckpoint.DPT_VIT, (0, 5)),
+    ],
+)
+def test_images_the_processor_cannot_prepare_are_refused_before_any_estimation(
+    tmp_path: Path, checkpoint: TinyCheckpoint, size: tuple[int, int]
+) -> None:
+    estimator: DepthEstimator = EstimatorLoader.load(checkpoint.settings(tmp_path))
+    usable: Image.Image = Image.new("RGB", (64, 64))
+    estimator.check_image(usable)
+    with pytest.raises(ValueError, match=f"{size[0]}x{size[1]}"):
+        estimator.check_image(Image.new("RGB", size))
+    model: Mock = Mock(spec=ModelRuntime)
+    prompt_depths: list[PromptDepth] = [PromptDepth(np.array([[1.0, 2.0]], dtype=np.float32))] * 5
+    with pytest.raises(ValueError, match=f"{size[0]}x{size[1]}"):
+        replace(estimator, model=model).estimate_images(
+            [usable] * 4 + [Image.new("RGB", size)],
+            prompt_depths if checkpoint.backend.is_prompt_depth_required else None,
+        )
+    assert model.mock_calls == []
+
+
+@pytest.mark.parametrize("size", [(1, 1), (3, 900), (640, 480)])
+def test_images_a_processor_of_one_input_size_can_prepare_pass_the_check(tmp_path: Path, size: tuple[int, int]) -> None:
+    EstimatorLoader.load(TinyCheckpoint.DPT_VIT.settings(tmp_path)).check_image(Image.new("RGB", size))
+
+
+@pytest.mark.parametrize("checkpoint", list(TinyCheckpoint))
+def test_every_architecture_agrees_with_transformers(tmp_path: Path, checkpoint: TinyCheckpoint) -> None:
+    settings: EstimatorSettings = checkpoint.settings(tmp_path)
+    pixels: UInt8Array = np.random.default_rng(0).integers(0, 256, (45, 70, 3), dtype=np.uint8)
+    image: Image.Image = Image.fromarray(pixels)
+    prompt_depth: PromptDepth | None = None
+    prompt_arguments: dict[str, object] = {}
+    if checkpoint.backend.is_prompt_depth_required:
+        prompt_depth = PromptDepth(np.array([[1.0, 2.0], [3.0, 5.0]], dtype=np.float32))
+        prompt_arguments = {"prompt_depth": [prompt_depth.meters], "prompt_scale_to_meter": 1.0}
+    processor: DepthProcessor = AutoImageProcessor.from_pretrained(tmp_path)
+    model: PreTrainedModel = settings.backend.model_class.from_pretrained(tmp_path)
+    with torch.inference_mode():
+        outputs: DepthEstimatorOutput = model(**processor(images=[image], return_tensors="pt", **prompt_arguments))
+    sizes: list[tuple[int, int]] = [(45, 70)]
+    padding_arguments: dict[str, object] = (
+        {"source_sizes": sizes} if checkpoint.backend is DepthBackend.ZOEDEPTH else {}
+    )
+    expected: torch.Tensor = processor.post_process_depth_estimation(outputs, target_sizes=sizes, **padding_arguments)[
+        0
+    ]["predicted_depth"]
+    depth_map: DepthMap = EstimatorLoader.load(settings).estimate(image, prompt_depth)
+    np.testing.assert_allclose(depth_map.values, expected.numpy(), rtol=1e-4, atol=1e-6)
 
 
 def test_checkpoint_of_another_backend_is_rejected(tiny_depth_anything_directory: Path) -> None:

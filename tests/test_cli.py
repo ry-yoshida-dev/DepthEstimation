@@ -9,6 +9,7 @@ from inference_engine import Device, ModelRuntime, Precision, RuntimeKind, Runti
 from license_kit import UNDECLARED_LICENSE
 from model_downloader import WeightsSettings
 from PIL import Image
+from transformers import GLPNImageProcessor
 
 from depth_estimation import (
     DepthBackend,
@@ -44,7 +45,7 @@ def stub_load(monkeypatch: pytest.MonkeyPatch) -> None:
         StubEstimator.received_settings.append(settings)
         return StubEstimator(
             settings=settings,
-            processor=cast(DepthProcessor, None),
+            processor=cast(DepthProcessor, GLPNImageProcessor()),
             model=cast(ModelRuntime, None),
             license=UNDECLARED_LICENSE,
         )
@@ -56,7 +57,7 @@ def stub_load(monkeypatch: pytest.MonkeyPatch) -> None:
 def write_images(directory: Path, names: Iterable[str]) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     for name in names:
-        Image.new("RGB", (4, 2)).save(directory / name)
+        Image.new("RGB", (64, 32)).save(directory / name)
 
 
 def run(*arguments: str | Path) -> tuple[str, str]:
@@ -79,10 +80,10 @@ def test_writes_values_and_image_of_every_file(tmp_path: Path) -> None:
     )
     assert warnings == ""
     assert len(output.splitlines()) == 2
-    assert "relative_inverse [1.000, 8.000]" in output.splitlines()[0]
-    assert np.load(tmp_path / "out" / "a.npy").shape == (2, 4)
+    assert "relative_inverse [1.000, 2048.000]" in output.splitlines()[0]
+    assert np.load(tmp_path / "out" / "a.npy").shape == (32, 64)
     with Image.open(tmp_path / "out" / "b.png") as image:
-        assert (image.mode, image.size) == ("RGB", (4, 2))
+        assert (image.mode, image.size) == ("RGB", (64, 32))
 
 
 def test_corrupt_and_high_bit_depth_files_are_skipped(tmp_path: Path) -> None:
@@ -205,3 +206,41 @@ def test_images_sharing_an_output_name_are_rejected(tmp_path: Path, capsys: pyte
     with pytest.raises(SystemExit):
         run(tmp_path, "--preset", "dpt/vit_large", "--output-directory", tmp_path / "out")
     assert "overwrite" in capsys.readouterr().err
+
+
+def test_images_the_model_cannot_take_are_skipped(tmp_path: Path) -> None:
+    write_images(tmp_path, ["a.png", "c.png"])
+    Image.new("RGB", (64, 31)).save(tmp_path / "b.png")
+    output, warnings = run(tmp_path, "--preset", "glpn/nyu", "--output-directory", tmp_path / "out")
+    assert [Path(line.split(":")[0]).name for line in output.splitlines()] == ["a.png", "c.png"]
+    assert f"skipping {tmp_path / 'b.png'}" in warnings
+    assert "skipped 1 of 3" in warnings
+    assert sorted(path.name for path in (tmp_path / "out").iterdir()) == ["a.npy", "a.png", "c.npy", "c.png"]
+
+
+@pytest.mark.parametrize("name", ["a.png", "a.PNG"])
+def test_images_are_never_overwritten_by_their_depth(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str
+) -> None:
+    write_images(tmp_path, [name])
+    before: bytes = (tmp_path / name).read_bytes()
+    is_overwriting: bool = (tmp_path / "a.png").exists()
+    if is_overwriting:
+        with pytest.raises(SystemExit):
+            run(tmp_path, "--preset", "dpt/vit_large", "--output-directory", tmp_path)
+        assert "would overwrite the image" in capsys.readouterr().err
+        assert StubEstimator.received_settings == []
+    else:
+        run(tmp_path, "--preset", "dpt/vit_large", "--output-directory", tmp_path)
+    assert (tmp_path / name).read_bytes() == before
+
+
+def test_an_output_directory_that_is_a_file_is_an_argument_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_images(tmp_path, ["a.png"])
+    (tmp_path / "out").write_text("", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        run(tmp_path / "a.png", "--preset", "dpt/vit_large", "--output-directory", tmp_path / "out")
+    assert "out" in capsys.readouterr().err
+    assert StubEstimator.received_settings == []
