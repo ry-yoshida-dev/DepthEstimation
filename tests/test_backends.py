@@ -164,13 +164,17 @@ def test_real_checkpoint_loads_and_estimates_images_of_different_sizes(tiny_dept
 @pytest.mark.parametrize("checkpoint", list(TinyCheckpoint))
 def test_every_architecture_estimates_images_of_different_sizes(tmp_path: Path, checkpoint: TinyCheckpoint) -> None:
     settings: EstimatorSettings = checkpoint.settings(tmp_path)
-    images: list[Image.Image] = [Image.new("RGB", (50, 40)), Image.new("RGB", (40, 60)), Image.new("RGB", (50, 40))]
+    random: np.random.Generator = np.random.default_rng(0)
+    landscape: Image.Image = Image.fromarray(random.integers(0, 256, (40, 50, 3), dtype=np.uint8))
+    portrait: Image.Image = Image.fromarray(random.integers(0, 256, (60, 40, 3), dtype=np.uint8))
+    images: list[Image.Image] = [landscape, portrait, landscape]
     prompt_depths: list[PromptDepth] = [PromptDepth(np.array([[1.0, 2.0]], dtype=np.float32)) for _ in images]
     depth_maps: list[DepthMap] = EstimatorLoader.load(settings).estimate_images(
         images, prompt_depths if checkpoint.backend.is_prompt_depth_required else None
     )
     assert [depth_map.values.shape for depth_map in depth_maps] == [(40, 50), (60, 40), (40, 50)]
     assert all(np.isfinite(depth_map.values).all() for depth_map in depth_maps)
+    assert all(depth_map.values.std() > 0.0 for depth_map in depth_maps)
     np.testing.assert_allclose(depth_maps[0].values, depth_maps[2].values, rtol=1e-4, atol=1e-6)
 
 
@@ -261,6 +265,7 @@ def test_every_architecture_agrees_with_transformers(tmp_path: Path, checkpoint:
     expected: torch.Tensor = processor.post_process_depth_estimation(outputs, target_sizes=sizes, **padding_arguments)[
         0
     ]["predicted_depth"]
+    assert expected.std() > 0.0
     depth_map: DepthMap = EstimatorLoader.load(settings).estimate(image, prompt_depth)
     np.testing.assert_allclose(depth_map.values, expected.numpy(), rtol=1e-4, atol=1e-6)
 

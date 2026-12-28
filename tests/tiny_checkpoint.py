@@ -74,6 +74,8 @@ class TinyCheckpoint(StrEnum):
         for parameter in model.parameters():
             if parameter.dim() > 1:
                 torch.nn.init.normal_(parameter, std=0.15)
+        if self is TinyCheckpoint.DEPTH_PRO:
+            self._open_depth_pro_heads(model)
         model.save_pretrained(directory)
         self._processor().save_pretrained(directory)
         is_relative: bool = DepthKind.RELATIVE_INVERSE in self.backend.supported_depth_kinds
@@ -177,6 +179,20 @@ class TinyCheckpoint(StrEnum):
                         num_depth_bins=8,
                     )
                 )
+
+    @staticmethod
+    def _open_depth_pro_heads(model: PreTrainedModel) -> None:
+        # Depth Pro ends in a ReLU, which random weights leave at zero: every pixel would be the same clamped depth.
+        depth_output: torch.nn.Module = model.get_submodule("head.layers.4")
+        assert isinstance(depth_output, torch.nn.Conv2d)
+        assert depth_output.bias is not None
+        field_of_view_output: torch.nn.Module = list(model.get_submodule("fov_model.head.layers").children())[-1]
+        assert isinstance(field_of_view_output, torch.nn.Conv2d)
+        assert field_of_view_output.bias is not None
+        with torch.no_grad():
+            depth_output.weight.abs_()
+            depth_output.bias.fill_(0.01)
+            field_of_view_output.bias.fill_(60.0)
 
     def _processor(self) -> BaseImageProcessor:
         match self:
