@@ -16,7 +16,7 @@ All notable changes are recorded here. The format follows
 
 - ZoeDepth checkpoints with several depth ranges (`zoedepth/nyu_kitti`) chose one range for the whole mini-batch, so
   outdoor images next to indoor ones got indoor depth. The range is now chosen for each image, and results no longer
-  depend on the batch size.
+  depend on the batch size. A mini-batch holding both kinds runs the model again for each range, about twice the work.
 - `estimate_images` checks every image before the first one is estimated; an unusable last image wasted the work.
 - `depth-estimate` skips and reports images the model cannot take, such as sides below 32 pixels with GLPN, instead of
   stopping in the middle of a directory.
@@ -55,8 +55,6 @@ Needs InferenceEngine 0.6.0.
   | ------ | ----- |
   | `DepthExportManifest` | `ExportedDepthModels` |
   | `export.manifest` | `export.models` |
-
-## [0.2.0] - 2026-12-28
 
 ## [0.2.0] - 2026-12-28
 
