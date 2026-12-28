@@ -51,7 +51,7 @@ class DepthExporter:
         settings : EstimatorSettings
             Settings of a checkpoint; ``execution`` is ignored, exported models are float32.
         directory : Path
-            Directory to write; created when missing.
+            Directory to write; created when missing, ``~`` is expanded.
         export_settings : OnnxExportSettings | None
             Runtime, Triton models and operator set of the export; None writes files for ONNX Runtime.
         model_downloader : ModelDownloader | None
@@ -86,6 +86,6 @@ class DepthExporter:
         )
         targets: OnnxExportSettings = OnnxExportSettings() if export_settings is None else export_settings
         with SizeCastPatcher.patched(model.model, settings.backend):
-            return targets.exporter(directory, settings.weights.name).export_checkpoint(
+            return targets.exporter(directory.expanduser(), settings.weights.name).export_checkpoint(
                 DepthOnnxSource(settings=settings, model=model, processor=processor)
             )
