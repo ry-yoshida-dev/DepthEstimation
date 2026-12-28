@@ -1,24 +1,22 @@
-from dataclasses import fields
+from dataclasses import fields, replace
 from pathlib import Path
 
 import pytest
 import yaml
-from model_loader.transformers import TransformersLoader
-
-import depth_estimation
-from depth_estimation import (
-    DepthBackend,
-    DepthKind,
+from inference_engine import (
     Device,
-    EstimatorSettings,
     OnnxAccelerator,
     OnnxRuntimeOptions,
-    Precision,
-    PresetCatalog,
     RuntimeKind,
     RuntimeSettings,
     TritonProtocol,
 )
+from license_kit import UNDECLARED_LICENSE, License, UseRestrictionError
+from model_downloader import ModelDownloader, ModelWeights, WeightsSettings
+from use_policies import COMMERCIAL
+
+import depth_estimation
+from depth_estimation import ESTIMATOR_PRESETS, DepthBackend, DepthKind, EstimatorLoader, EstimatorSettings
 
 PRESET_DIRECTORY: Path = Path(depth_estimation.__file__).parent / "config"
 PRESET_PATHS: list[Path] = sorted(PRESET_DIRECTORY.glob("*/*.yaml"))
@@ -33,104 +31,100 @@ def test_preset_loads_and_lists_every_field(path: Path) -> None:
     section: object = yaml.safe_load(path.read_text(encoding="utf-8"))["estimator"]
     assert isinstance(section, dict)
     assert set(section) == {field.name for field in fields(EstimatorSettings)}
+    assert set(section["weights"]) == {field.name for field in fields(WeightsSettings)}
     assert set(section["execution"]) == {field.name for field in fields(RuntimeSettings)}
-    settings: EstimatorSettings = PresetCatalog.load(DepthBackend(path.parent.name), path.stem)
+    settings: EstimatorSettings = ESTIMATOR_PRESETS.load(f"{path.parent.name}/{path.stem}")
     assert settings.backend.value == path.parent.name
 
 
 def test_catalog_lists_names_and_rejects_unknown() -> None:
-    assert "v2_small" in PresetCatalog.names(DepthBackend.DEPTH_ANYTHING)
+    assert "depth_anything/v2_small" in ESTIMATOR_PRESETS.names()
     with pytest.raises(KeyError, match="no preset"):
-        PresetCatalog.load(DepthBackend.DPT, "missing")
+        ESTIMATOR_PRESETS.load("dpt/missing")
 
 
 def test_catalog_loads_file(tmp_path: Path) -> None:
     path: Path = tmp_path / "settings.yaml"
-    path.write_text("estimator:\n  backend: glpn\n  weights_path: local\n  depth_kind: metric\n", encoding="utf-8")
-    settings: EstimatorSettings = PresetCatalog.load_file(path)
-    assert settings == EstimatorSettings(backend=DepthBackend.GLPN, weights_path="local", depth_kind=DepthKind.METRIC)
-    assert settings.execution.device is Device.AUTO
-    assert settings.execution.precision is Precision.FLOAT32
-    assert settings.execution.runtime is RuntimeKind.PYTORCH
-    with pytest.raises(FileNotFoundError):
-        PresetCatalog.load_file(tmp_path / "missing.yaml")
-
-
-def test_from_mapping_reads_the_runtime_options() -> None:
-    settings: EstimatorSettings = EstimatorSettings.from_mapping(
-        {
-            "backend": "glpn",
-            "weights_path": "exports/glpn",
-            "depth_kind": "metric",
-            "execution": {
-                "runtime": "onnx",
-                "device": "cuda",
-                "onnx_runtime": {"accelerator": "cuda"},
-                "triton_protocol": "grpc",
-            },
-        }
+    path.write_text("estimator:\n  backend: glpn\n  weights: {name: local}\n  depth_kind: metric\n", encoding="utf-8")
+    settings: EstimatorSettings = ESTIMATOR_PRESETS.load_file(path)
+    assert settings == EstimatorSettings(
+        backend=DepthBackend.GLPN, weights=WeightsSettings(name="local"), depth_kind=DepthKind.METRIC
     )
-    assert settings.execution.runtime is RuntimeKind.ONNX
-    assert settings.execution.onnx_runtime == OnnxRuntimeOptions(accelerator=OnnxAccelerator.CUDA)
-    assert settings.execution.triton_protocol is TritonProtocol.GRPC
+    with pytest.raises(FileNotFoundError):
+        ESTIMATOR_PRESETS.load_file(tmp_path / "missing.yaml")
 
 
-@pytest.mark.parametrize(
-    ("values", "error"),
-    [
-        ({"backend": "dpt", "weights_path": "x"}, ValueError),
-        ({"backend": "dpt", "weights_path": "x", "depth_kind": "metric", "typo": 1}, ValueError),
-        ({"backend": "dpt", "weights_path": 1, "depth_kind": "metric"}, AttributeError),
-        ({"backend": "dpt", "weights_path": "x", "depth_kind": "metric", "execution": {"batch_size": "4"}}, TypeError),
-        ({"backend": "dpt", "weights_path": "x", "depth_kind": "metric", "batch_size": 4}, ValueError),
-        ({"backend": "unknown", "weights_path": "x", "depth_kind": "metric"}, ValueError),
-        ({"backend": "dpt", "weights_path": "x", "depth_kind": "metric", "execution": {"device": "tpu"}}, ValueError),
-    ],
-)
-def test_from_mapping_rejects_malformed_values(values: dict[str, object], error: type[Exception]) -> None:
-    with pytest.raises(error):
-        EstimatorSettings.from_mapping(values)
+def test_execution_section_reads_the_runtime_options(tmp_path: Path) -> None:
+    path: Path = tmp_path / "settings.yaml"
+    path.write_text(
+        """
+estimator:
+  backend: glpn
+  weights: {name: exports/glpn}
+  depth_kind: metric
+  execution:
+    runtime: onnx
+    device: cuda
+    onnx_runtime: {accelerator: cuda}
+    triton_protocol: grpc
+""",
+        encoding="utf-8",
+    )
+    assert ESTIMATOR_PRESETS.load_file(path).execution == RuntimeSettings(
+        runtime=RuntimeKind.ONNX,
+        device=Device.CUDA,
+        onnx_runtime=OnnxRuntimeOptions(accelerator=OnnxAccelerator.CUDA),
+        triton_protocol=TritonProtocol.GRPC,
+    )
 
 
 def test_invalid_settings_raise() -> None:
-    with pytest.raises(ValueError, match="weights_path"):
-        EstimatorSettings(backend=DepthBackend.DPT, weights_path=" ", depth_kind=DepthKind.METRIC)
-    with pytest.raises(ValueError, match="batch_size"):
-        EstimatorSettings(
-            backend=DepthBackend.DPT,
-            weights_path="x",
-            depth_kind=DepthKind.METRIC,
-            execution=RuntimeSettings(batch_size=0),
-        )
-    with pytest.raises(ValueError, match="float32"):
-        EstimatorSettings(
-            backend=DepthBackend.DPT,
-            weights_path="x",
-            depth_kind=DepthKind.METRIC,
-            execution=RuntimeSettings(runtime=RuntimeKind.ONNX, precision=Precision.FLOAT16),
-        )
     with pytest.raises(ValueError, match="cannot output"):
-        EstimatorSettings(backend=DepthBackend.ZOEDEPTH, weights_path="x", depth_kind=DepthKind.RELATIVE_INVERSE)
+        EstimatorSettings(
+            backend=DepthBackend.ZOEDEPTH, weights=WeightsSettings(name="x"), depth_kind=DepthKind.RELATIVE_INVERSE
+        )
 
 
-def test_checkpoint_loader_of_a_folder_reads_only_that_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HF_TOKEN", "hf_test")
-    loader: TransformersLoader = EstimatorSettings(
-        backend=DepthBackend.GLPN, weights_path=str(tmp_path), depth_kind=DepthKind.METRIC
-    ).checkpoint_loader()
-    assert loader.location == str(tmp_path)
-    assert loader.keywords["local_files_only"]
-    assert loader.keywords["token"] is False
-    assert not loader.is_pickle_allowed
+def test_every_preset_but_glpn_names_a_pinned_checkpoint_of_its_backend() -> None:
+    undeclared: list[str] = []
+    pinned: set[str] = set()
+    for name in ESTIMATOR_PRESETS.names():
+        settings: EstimatorSettings = ESTIMATOR_PRESETS.load(name)
+        if settings.weights.name not in settings.backend.weights:
+            undeclared.append(name)
+            continue
+        weights: ModelWeights = settings.backend.weights.get(settings.weights.name)
+        assert weights.name == settings.weights.name
+        pinned.add(weights.name)
+    assert undeclared == ["glpn/nyu"]
+    assert pinned == {name for backend in DepthBackend for name in backend.weights.names}
 
 
-def test_checkpoint_loader_of_a_repository_sends_the_token_of_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HF_TOKEN", "hf_test")
-    loader: TransformersLoader = PresetCatalog.load(DepthBackend.GLPN, "nyu").checkpoint_loader()
-    assert loader.location == "vinvino02/glpn-nyu"
-    assert not loader.keywords["local_files_only"]
-    assert loader.keywords["token"] == "hf_test"
-    assert not loader.is_pickle_allowed
+@pytest.mark.parametrize(
+    "name", ["depth_anything/v2_large", "depth_anything/v2_metric_indoor_base", "depth_pro/base", "glpn/nyu"]
+)
+def test_commercial_use_the_terms_do_not_allow_is_refused_before_download(
+    name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*arguments: object) -> None:
+        raise AssertionError("downloaded")
+
+    monkeypatch.setattr(ModelDownloader, "download", refuse)
+    with pytest.raises(UseRestrictionError):
+        EstimatorLoader.load(ESTIMATOR_PRESETS.load(name), ModelDownloader(use_policy=COMMERCIAL))
+
+
+def test_the_license_of_a_folder_is_the_declared_one(tiny_depth_anything_directory: Path) -> None:
+    settings: EstimatorSettings = EstimatorSettings(
+        backend=DepthBackend.DEPTH_ANYTHING,
+        weights=WeightsSettings(name=str(tiny_depth_anything_directory)),
+        depth_kind=DepthKind.RELATIVE_INVERSE,
+        execution=RuntimeSettings(device=Device.CPU),
+    )
+    assert EstimatorLoader.load(settings).license is UNDECLARED_LICENSE
+    licensed: WeightsSettings = replace(settings.weights, license=License.MIT)
+    downloader: ModelDownloader = ModelDownloader(use_policy=COMMERCIAL)
+    assert EstimatorLoader.load(replace(settings, weights=licensed), downloader).license is License.MIT
 
 
 def test_backend_capabilities() -> None:

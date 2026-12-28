@@ -13,25 +13,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
-          cache: pip
       - name: Install
-        run: |
-          python -m pip install --upgrade pip
-          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          pip install -e ".[dev]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/
+        run: uv sync --extra dev --locked
       - name: Ruff
         run: |
-          ruff check src tests examples
-          ruff format --check src tests examples
+          uv run ruff check src tests examples
+          uv run ruff format --check src tests examples
       - name: Mypy
-        run: mypy
+        run: uv run mypy
       - name: Basedpyright
-        run: basedpyright
+        run: uv run basedpyright
       - name: Pytest
-        run: pytest
+        run: uv run pytest
   install:
     runs-on: ubuntu-latest
     steps:

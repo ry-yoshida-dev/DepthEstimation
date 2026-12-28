@@ -1,6 +1,10 @@
 estimator:
   backend: tipsv2_dpt
-  weights_path: google/tipsv2-g14-dpt
+  weights:
+    name: tipsv2-g14-dpt
+    license: null
+    revision: null
+    is_pickle_allowed: false
   depth_kind: metric
   execution:
     device: auto

@@ -1,6 +1,10 @@
 estimator:
   backend: depth_anything
-  weights_path: depth-anything/Depth-Anything-V2-Metric-Outdoor-Large-hf
+  weights:
+    name: depth-anything-v2-metric-outdoor-large-hf
+    license: null
+    revision: null
+    is_pickle_allowed: false
   depth_kind: metric
   execution:
     device: auto

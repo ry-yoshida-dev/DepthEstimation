@@ -1,6 +1,10 @@
 estimator:
   backend: prompt_depth_anything
-  weights_path: depth-anything/prompt-depth-anything-vits-hf
+  weights:
+    name: prompt-depth-anything-vits-hf
+    license: null
+    revision: null
+    is_pickle_allowed: false
   depth_kind: metric
   execution:
     device: auto

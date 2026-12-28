@@ -1,6 +1,10 @@
 estimator:
   backend: depth_pro
-  weights_path: apple/DepthPro-hf
+  weights:
+    name: depthpro-hf
+    license: null
+    revision: null
+    is_pickle_allowed: false
   depth_kind: metric
   execution:
     device: auto

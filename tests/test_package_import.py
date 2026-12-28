@@ -1,28 +1,17 @@
 import subprocess
 import sys
 
-LAZY_MODULES: tuple[str, ...] = (
-    "torch",
-    "cv2",
-    "transformers",
-    "model_loader",
-    "hugging_face_account",
-    "onnxruntime",
-    "tritonclient",
-    "depth_estimation.backends.transformers",
-    "depth_estimation.backends.zoedepth",
-    "depth_estimation.backends.depth_pro",
-    "depth_estimation.backends.prompt_depth_anything",
-)
 
+def test_package_import_loads_no_model_and_no_optional_runtime() -> None:
+    script: str = """
+import sys
+import depth_estimation
+from transformers.models.auto.modeling_auto import MODEL_FOR_DEPTH_ESTIMATION_MAPPING_NAMES
 
-def test_package_import_loads_no_backend_and_no_image_library() -> None:
-    script: str = (
-        "import sys\n"
-        + "import depth_estimation\n"
-        + f"print(','.join(name for name in {LAZY_MODULES!r} if name in sys.modules))\n"
-    )
+print([name for name in ("onnxruntime", "tritonclient") if name in sys.modules])
+print([name for name in MODEL_FOR_DEPTH_ESTIMATION_MAPPING_NAMES if f"transformers.models.{name}" in sys.modules])
+"""
     completed: subprocess.CompletedProcess[str] = subprocess.run(
         [sys.executable, "-c", script], capture_output=True, text=True, check=True
     )
-    assert completed.stdout.strip() == ""
+    assert completed.stdout.split() == ["[]", "[]"]

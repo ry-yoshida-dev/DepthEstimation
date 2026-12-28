@@ -1,29 +1,23 @@
 from collections.abc import Iterator, Sequence
-from typing import ClassVar
+from dataclasses import dataclass, field
+from typing import cast
 
 import numpy as np
 import pytest
+from inference_engine import ModelRuntime, RuntimeSettings
+from license_kit import UNDECLARED_LICENSE
+from model_downloader import WeightsSettings
 from PIL import Image
 
-from depth_estimation import (
-    DepthBackend,
-    DepthEstimator,
-    DepthKind,
-    DepthMap,
-    EstimatorSettings,
-    PromptDepth,
-    RuntimeSettings,
-)
+from depth_estimation import DepthBackend, DepthEstimator, DepthKind, DepthMap, EstimatorSettings, PromptDepth
+from depth_estimation.loading import DepthProcessor
 
 
+@dataclass(frozen=True, eq=False, kw_only=True)
 class StubEstimator(DepthEstimator):
-    BACKENDS: ClassVar[frozenset[DepthBackend]] = frozenset(DepthBackend)
-
-    def __init__(self, settings: EstimatorSettings) -> None:
-        super().__init__(settings)
-        self.mini_batch_sizes: list[int] = []
-        self.received_prompts: list[PromptDepth | None] = []
-        self.received_modes: list[str] = []
+    mini_batch_sizes: list[int] = field(default_factory=list)
+    received_prompts: list[PromptDepth | None] = field(default_factory=list)
+    received_modes: list[str] = field(default_factory=list)
 
     def _estimate_mini_batch(
         self, images: Sequence[Image.Image], prompt_depths: Sequence[PromptDepth | None]
@@ -39,12 +33,15 @@ class StubEstimator(DepthEstimator):
 
 def build_estimator(backend: DepthBackend = DepthBackend.DPT, batch_size: int = 2) -> StubEstimator:
     return StubEstimator(
-        EstimatorSettings(
+        settings=EstimatorSettings(
             backend=backend,
-            weights_path="stub",
+            weights=WeightsSettings(name="stub"),
             depth_kind=DepthKind.METRIC,
             execution=RuntimeSettings(batch_size=batch_size),
-        )
+        ),
+        processor=cast(DepthProcessor, None),
+        model=cast(ModelRuntime, None),
+        license=UNDECLARED_LICENSE,
     )
 
 
@@ -118,11 +115,3 @@ def test_prompt_depth_count_must_match() -> None:
         estimator.estimate_images(images, [build_prompt()])
     with pytest.raises(ValueError, match="shorter"):
         list(estimator.iter_estimate_images(images, [build_prompt()]))
-
-
-def test_settings_of_another_backend_raise() -> None:
-    class DptOnly(StubEstimator):
-        BACKENDS: ClassVar[frozenset[DepthBackend]] = frozenset({DepthBackend.DPT})
-
-    with pytest.raises(ValueError, match="needs settings"):
-        DptOnly(EstimatorSettings(backend=DepthBackend.GLPN, weights_path="stub", depth_kind=DepthKind.METRIC))

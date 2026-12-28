@@ -6,36 +6,75 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
+## [0.2.0] - 2026-12-28
+
+InferenceEngine 0.4.0, ModelDownloader 0.4.0 and LicenseKit 0.4.0 or newer are needed. Export directories
+written by 0.1.0 still load, and results are the same.
+
 ### Added
 
-- `EstimatorSettings.checkpoint_loader()`, the `TransformersLoader` of
-  [ModelLoader](https://github.com/ry-yoshida-dev/ModelLoader) that reads the configuration, image processor and
-  safetensors weights of `weights_path`.
+- `DepthBackend.model_class`, the `transformers` class of a family, which imports only that family.
+- `DepthBackend.weights`, the pinned checkpoints of a family with their origin and license. Every preset but `glpn/nyu`,
+  whose published licenses contradict each other, loads such a checkpoint and verifies its files.
+- `DepthEstimator.license`, the license of the weights, always set.
+- `model_downloader` of `EstimatorLoader.load` and `DepthExporter.export`, whose use policy refuses weights before they
+  are downloaded.
 
 ### Changed
 
-- **Breaking:** how an estimator runs is in a section of its own, `execution`, which is the `RuntimeSettings` of
-  [InferenceEngine](https://github.com/ry-yoshida-dev/InferenceEngine) 0.4.0, also importable from the package:
-  `device`, `precision`, `batch_size`, `runtime`, `onnx_runtime`, `triton_url` and `triton_protocol` move there, in YAML
-  files and Hydra overrides too (`estimator.device` is `estimator.execution.device`). `EstimatorSettings(device=...)` is
-  `EstimatorSettings(execution=RuntimeSettings(device=...))`. The presets keep their batch sizes; settings that give
-  none run 16 images per forward pass instead of 4, as `depth-estimate --weights` does without `--batch-size`.
-- The Hugging Face Hub is reached with the defaults of `HubSettings` of
+- **Breaking:** settings are plain values, `EstimatorLoader` loads the estimator, and `execution` holds
+  `inference_engine.RuntimeSettings`, which `EstimatorSettings` inherited before. In YAML files, `batch_size`, `device`,
+  `precision`, `runtime`, `onnx_runtime`, `triton_url` and `triton_protocol` move into an `execution:` section. The
+  default batch size is 16 instead of 4; the presets keep theirs.
+- **Breaking:** `DepthEstimator` is the one estimator of every backend, no longer an abstract class. It is a frozen
+  dataclass of `settings`, `processor`, `model` and `license`, given by keyword.
+- **Breaking:** `import depth_estimation` loads PyTorch and OpenCV; the models of a family are still imported only when
+  one is loaded.
+- **Breaking:** an unknown backend in `depth-estimate --preset` is reported as an unknown preset.
+- An export of another backend or depth kind, and one made for another runtime, are refused with other messages, still
+  as `ValueError`.
+- Without a `model_downloader`, the Hugging Face Hub is reached with the defaults of `HubSettings` of
   [HuggingFaceAccount](https://github.com/ry-yoshida-dev/HuggingFaceAccount). `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN`, the
   stored login, `HF_ENDPOINT`, `HF_HUB_CACHE` and `HF_HUB_OFFLINE` work as before, but:
   - `HF_HUB_DISABLE_IMPLICIT_TOKEN` no longer keeps the token from being sent, and tokens of `HF_OIDC_RESOURCE` and
     Google Colab secrets are no longer used;
   - a token variable with whitespace inside the token raises `ValueError`;
-  - `~` in the `weights_path` of a local checkpoint is expanded.
-- **Breaking:** `depth_estimation.backends.checkpoint_config.CheckpointConfig.read` takes a `TransformersLoader` instead
-  of the weights path.
+  - `~` in the path of a local checkpoint is expanded.
+- **Breaking:** `SymbolicSize`, a helper of the ONNX export, is named after what it does; exports are the same.
 
-- **Breaking:** `DepthExporter.export` takes the `OnnxExportSettings` of InferenceEngine 0.3.0, the new name of
-  `GraphExportSettings`. Exports made before still load.
+  | Before | Now |
+  | --- | --- |
+  | `SymbolicSize.kept_open(model, backend)` | `SizeCastPatcher.patched(model, backend)` |
+  | `depth_estimation.backends.export.symbolic_size` | `depth_estimation.export.onnx.size_cast_patcher` |
 
 ### Removed
 
-- **Breaking:** `depth_estimation.backends.checkpoint.DepthCheckpoint`; use `EstimatorSettings.checkpoint_loader()`.
+- **Breaking:** the names below.
+
+| Before | Now |
+| --- | --- |
+| `settings.build()` | `EstimatorLoader.load(settings)` |
+| `EstimatorSettings(..., batch_size=8, device=Device.CPU)` | `EstimatorSettings(..., execution=RuntimeSettings(batch_size=8, device=Device.CPU))` |
+| `EstimatorSettings(..., weights_path=name)` | `EstimatorSettings(..., weights=model_downloader.WeightsSettings(name=name))` |
+| `weights_path: <name>` in YAML files | `weights: {name: <name>}`, with `license`, `revision` and `is_pickle_allowed` beside it |
+| `settings.batch_size`, `.device`, `.runtime` and so on | `settings.execution.batch_size`, `.device`, `.runtime` and so on |
+| `EstimatorSettings.from_mapping(values)` | `dataclass_initializer.DataclassInitializer.build(EstimatorSettings, values)` |
+| `PresetCatalog.load(DepthBackend.DPT, "vit_large")` | `ESTIMATOR_PRESETS.load("dpt/vit_large")` |
+| `PresetCatalog.names(backend)`, `.load_file(path)` | `ESTIMATOR_PRESETS.names()`, with `<backend>/` before each name, `.load_file(path)` |
+| `Device`, `Precision`, `RuntimeKind`, `OnnxAccelerator`, `OnnxRuntimeOptions`, `TritonProtocol` of `depth_estimation` | the same names of `inference_engine` |
+| `DepthEstimator.BACKENDS` | None: every backend has the same estimator |
+| `TransformersDepthEstimator`, `ZoeDepthEstimator`, `DepthProEstimator`, `PromptDepthAnythingEstimator` | `DepthEstimator` |
+| `depth_estimation.backends.export.DepthExporter` | `depth_estimation.DepthExporter` |
+| `depth_estimation.backends.export.DepthExportManifest` | `depth_estimation.export.DepthExportManifest` |
+| `GraphExportSettings` given to `DepthExporter.export` | `inference_engine.OnnxExportSettings` |
+| `backends.checkpoint.DepthCheckpoint`, `backends.checkpoint_config.CheckpointConfig` | `depth_estimation.loading.CheckpointLoader` |
+| `backends.graph.DepthGraph`, `backends.tensor_name.DepthTensorName` | `depth_estimation.loading.DepthModel` |
+| `backends.processor`, `backends.prediction` | `depth_estimation.loading` |
+| `backends.export.image_axis.DepthImageAxis` | None |
+| `depth_estimation.options` | `depth_estimation.backend.DepthBackend`, `depth_estimation.results.DepthKind` |
+| `depth_estimation.result` | `depth_estimation.results` |
 
 ## [0.1.0] - 2026-12-27
 

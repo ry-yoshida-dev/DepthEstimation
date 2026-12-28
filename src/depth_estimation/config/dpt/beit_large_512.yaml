@@ -1,6 +1,10 @@
 estimator:
   backend: dpt
-  weights_path: Intel/dpt-beit-large-512
+  weights:
+    name: dpt-beit-large-512
+    license: null
+    revision: null
+    is_pickle_allowed: false
   depth_kind: relative_inverse
   execution:
     device: auto

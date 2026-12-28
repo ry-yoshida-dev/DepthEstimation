@@ -1,0 +1,190 @@
+"""
+DPT and MiDaS 3.1 checkpoints published by Intel.
+
+The model card of DPT-Large declares ``license: apache-2.0``, those of MiDaS 3.1 ``license: mit``. Their encoders start
+from ImageNet weights (Ranftl et al., 2021, Section 4; Birkl et al., 2023, Section 3.3). Neither says which ImageNet,
+so ImageNet-1K stands for both, whose terms are the same.
+
+Pinned to the commits read in December 2026, with the files ``from_pretrained`` reads; the digests are those of the Hub.
+"""
+
+from license_kit import DatasetTerms, License, WorkOrigin
+from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersWeightsFactory
+
+_DPT: TransformersWeightsFactory = TransformersWeightsFactory(
+    owner="Intel",
+    origin=WorkOrigin(
+        authors="René Ranftl et al., Intel Labs",
+        project_url="https://github.com/isl-org/DPT",
+        paper_url="https://arxiv.org/abs/2103.13413",
+    ),
+    weights_license=License.APACHE_2_0,
+)
+_MIDAS: TransformersWeightsFactory = TransformersWeightsFactory(
+    owner="Intel",
+    origin=WorkOrigin(
+        authors="Reiner Birkl et al., Intel Labs",
+        project_url="https://github.com/isl-org/MiDaS",
+        paper_url="https://arxiv.org/abs/2307.14460",
+    ),
+    weights_license=License.MIT,
+)
+
+DPT_WEIGHTS: ModelCatalog = ModelCatalog(
+    (
+        _DPT.weights(
+            "dpt-large",
+            "bc15f29aa3a80d532f2ed650b5e16ac48d8958f9",
+            (
+                SnapshotFile(
+                    path=TransformersFile.WEIGHTS,
+                    sha256="c173e7fd575c4d6c2164621063fed3a0e7e2eb6adbfb7c1845b364bc0fed9ce8",
+                    size_bytes=1367456044,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.CONFIG,
+                    sha256="93aa698ce1f8e886160f760677fdc2c8c956da072735c44cbe1244d78e41c98e",
+                    size_bytes=942,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.IMAGE_PROCESSOR,
+                    sha256="42e2f4e243da22ec0090fc525a6774dfc641bdd95be9b02e1c07aa97fdd6d8fa",
+                    size_bytes=285,
+                ),
+            ),
+            (DatasetTerms.IMAGENET_1K,),
+        ),
+        _MIDAS.weights(
+            "dpt-beit-base-384",
+            "e22f6ad701b672c643643c403a3fa7da27515222",
+            (
+                SnapshotFile(
+                    path=TransformersFile.WEIGHTS,
+                    sha256="6ce0e6f0620e5d8fbb515721e6c668c49e24fb738ef6c2f8f0d472b5582170b9",
+                    size_bytes=443080180,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.CONFIG,
+                    sha256="8d54ffd00400ff2f43513fc7807557935a912e4a9b6e1443a7017f6f2a2d20e4",
+                    size_bytes=4154,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.IMAGE_PROCESSOR,
+                    sha256="2a21afb3dcf5094dc91459a335a08d29047619c4ebe52d67e16058682c461bf2",
+                    size_bytes=426,
+                ),
+            ),
+            (DatasetTerms.IMAGENET_1K,),
+        ),
+        _MIDAS.weights(
+            "dpt-beit-large-384",
+            "2f1cf99842f19a286657ec1eb8dc6120fa79ef69",
+            (
+                SnapshotFile(
+                    path=TransformersFile.WEIGHTS,
+                    sha256="0d353badaf2cb08a05ab343cc70d1895c769ff1da34da4e2962c08dce8d4d1a1",
+                    size_bytes=1373309364,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.CONFIG,
+                    sha256="e4f6e0069f247fbd37f91f15d1edd250f034cd0c41cf80ba8abb92cde9a2caf2",
+                    size_bytes=4366,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.IMAGE_PROCESSOR,
+                    sha256="2a21afb3dcf5094dc91459a335a08d29047619c4ebe52d67e16058682c461bf2",
+                    size_bytes=426,
+                ),
+            ),
+            (DatasetTerms.IMAGENET_1K,),
+        ),
+        _MIDAS.weights(
+            "dpt-beit-large-512",
+            "2071eb5052c91c8c386c4898d66ebd44ad3b3baf",
+            (
+                SnapshotFile(
+                    path=TransformersFile.WEIGHTS,
+                    sha256="1b8f53dd5004a5c8f33ddf8998803fcf566bfb40b8d189531ac4946d488a7364",
+                    size_bytes=1376012724,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.CONFIG,
+                    sha256="8c47b2c0b38a7952aed397ae6a2be6b22653b0d831a66cb1fa5e3fd56914da50",
+                    size_bytes=4366,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.IMAGE_PROCESSOR,
+                    sha256="7113e90632bc7d9f7590077ca831461ad6816b20fdca4693277c4a236cb0dd26",
+                    size_bytes=426,
+                ),
+            ),
+            (DatasetTerms.IMAGENET_1K,),
+        ),
+        _MIDAS.weights(
+            "dpt-swinv2-tiny-256",
+            "f7f350e1a10a5ea58671b68ab5f49dc18ec00483",
+            (
+                SnapshotFile(
+                    path=TransformersFile.WEIGHTS,
+                    sha256="b11e8b50dee40e953a1c38c9d9330e3bf5512247389b87b74d0c47c263b64983",
+                    size_bytes=163760876,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.CONFIG,
+                    sha256="92fff7d47306383d7c4dcebb4bbb21768a726ad140d2f349eb88ee7e5a59a2fc",
+                    size_bytes=3723,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.IMAGE_PROCESSOR,
+                    sha256="cf0ed4e440e7e75774475f688eadcc94d31d33dfd8067072610e16aa02e804b1",
+                    size_bytes=425,
+                ),
+            ),
+            (DatasetTerms.IMAGENET_1K,),
+        ),
+        _MIDAS.weights(
+            "dpt-swinv2-base-384",
+            "eeea6391bff1ac346bf260290c26cc9e0cd04b50",
+            (
+                SnapshotFile(
+                    path=TransformersFile.WEIGHTS,
+                    sha256="368ec4d87b8be9fb6664d6d5f16ecfd6df65870319a86d631b197bee148f0361",
+                    size_bytes=405476260,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.CONFIG,
+                    sha256="9ca4332b804004b434bb4583b554e2a8e5763305189480b967f21eb100e7364c",
+                    size_bytes=3731,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.IMAGE_PROCESSOR,
+                    sha256="d0c0705ec134b36a18c2e8b29d3c7ebffcf6953283a63e7b980e2a1ac8fabf4d",
+                    size_bytes=425,
+                ),
+            ),
+            (DatasetTerms.IMAGENET_1K,),
+        ),
+        _MIDAS.weights(
+            "dpt-swinv2-large-384",
+            "568425bad5cb99c91ac933ff987583148373c535",
+            (
+                SnapshotFile(
+                    path=TransformersFile.WEIGHTS,
+                    sha256="cacd7f27eadd9d17a9ea0d4bc5d545d6259aac3f07977722cac1cef1207197b4",
+                    size_bytes=847556228,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.CONFIG,
+                    sha256="4c811ef137c751b4a55acec188948dcc2b4763c848f6a2e5ee82b77b1671f9e6",
+                    size_bytes=3732,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.IMAGE_PROCESSOR,
+                    sha256="d0c0705ec134b36a18c2e8b29d3c7ebffcf6953283a63e7b980e2a1ac8fabf4d",
+                    size_bytes=425,
+                ),
+            ),
+            (DatasetTerms.IMAGENET_1K,),
+        ),
+    )
+)

@@ -1,6 +1,10 @@
 estimator:
   backend: dpt
-  weights_path: Intel/dpt-large
+  weights:
+    name: dpt-large
+    license: null
+    revision: null
+    is_pickle_allowed: false
   depth_kind: relative_inverse
   execution:
     device: auto

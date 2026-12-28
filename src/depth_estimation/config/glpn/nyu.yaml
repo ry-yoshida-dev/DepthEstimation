@@ -1,6 +1,10 @@
 estimator:
   backend: glpn
-  weights_path: vinvino02/glpn-nyu
+  weights:
+    name: vinvino02/glpn-nyu
+    license: null
+    revision: null
+    is_pickle_allowed: false
   depth_kind: metric
   execution:
     device: auto

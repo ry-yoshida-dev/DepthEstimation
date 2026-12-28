@@ -4,7 +4,7 @@ from array_type import Float32Array, UInt8Array
 from PIL import Image
 
 from depth_estimation import DepthKind, DepthMap
-from depth_estimation.result import TurboColormap
+from depth_estimation.results import TurboColormap
 
 
 def array(*rows: list[float]) -> Float32Array:

@@ -1,6 +1,10 @@
 estimator:
   backend: depth_anything
-  weights_path: xingyang1/Distill-Any-Depth-Large-hf
+  weights:
+    name: distill-any-depth-large-hf
+    license: null
+    revision: null
+    is_pickle_allowed: false
   depth_kind: relative_inverse
   execution:
     device: auto

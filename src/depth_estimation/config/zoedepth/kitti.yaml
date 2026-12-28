@@ -1,6 +1,10 @@
 estimator:
   backend: zoedepth
-  weights_path: Intel/zoedepth-kitti
+  weights:
+    name: zoedepth-kitti
+    license: null
+    revision: null
+    is_pickle_allowed: false
   depth_kind: metric
   execution:
     device: auto

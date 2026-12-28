@@ -1,6 +1,10 @@
 estimator:
   backend: depth_anything
-  weights_path: LiheYoung/depth-anything-large-hf
+  weights:
+    name: depth-anything-large-hf
+    license: null
+    revision: null
+    is_pickle_allowed: false
   depth_kind: relative_inverse
   execution:
     device: auto
