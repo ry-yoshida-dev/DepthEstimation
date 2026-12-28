@@ -30,14 +30,15 @@ def main() -> None:
     parser.add_argument("--preset", default="prompt_depth_anything/small")
     arguments: argparse.Namespace = parser.parse_args()
 
+    output_stem: Path = arguments.output_stem
+    output_stem.parent.mkdir(parents=True, exist_ok=True)
     with Image.open(arguments.image) as image, Image.open(arguments.depth_image) as depth_image:
         prompt_depth: PromptDepth = PromptDepth.from_image(depth_image, arguments.meters_per_unit)
         settings: EstimatorSettings = ESTIMATOR_PRESETS.load(arguments.preset)
         depth_map: DepthMap = EstimatorLoader.load(settings).estimate(ImageOps.exif_transpose(image), prompt_depth)
 
-    output_stem: Path = arguments.output_stem
-    np.save(output_stem.with_suffix(".npy"), depth_map.values)
-    depth_map.to_colored_image().save(output_stem.with_suffix(".png"))
+    np.save(output_stem.with_name(f"{output_stem.name}.npy"), depth_map.values)
+    depth_map.to_colored_image().save(output_stem.with_name(f"{output_stem.name}.png"))
     print(f"{depth_map.width}x{depth_map.height}: {depth_map.values.min():.3f} m to {depth_map.values.max():.3f} m")
 
 

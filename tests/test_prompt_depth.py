@@ -31,5 +31,7 @@ def test_invalid_meters_raise(meters: Float32Array, message: str) -> None:
 def test_from_image_rejects_invalid_input() -> None:
     with pytest.raises(ValueError, match="one channel"):
         PromptDepth.from_image(Image.new("RGB", (2, 2)), meters_per_unit=0.001)
+    with pytest.raises(ValueError, match="palette"):
+        PromptDepth.from_image(Image.new("P", (2, 2)), meters_per_unit=0.001)
     with pytest.raises(ValueError, match="meters_per_unit"):
         PromptDepth.from_image(Image.new("L", (2, 2)), meters_per_unit=0.0)
