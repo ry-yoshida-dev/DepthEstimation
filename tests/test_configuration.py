@@ -1,4 +1,4 @@
-from dataclasses import fields, replace
+from dataclasses import asdict, fields, replace
 from pathlib import Path
 
 import pytest
@@ -32,8 +32,9 @@ def test_preset_loads_and_lists_every_field(path: Path) -> None:
     assert isinstance(section, dict)
     assert set(section) == {field.name for field in fields(EstimatorSettings)}
     assert set(section["weights"]) == {field.name for field in fields(WeightsSettings)}
-    assert set(section["execution"]) == {field.name for field in fields(RuntimeSettings)}
     settings: EstimatorSettings = ESTIMATOR_PRESETS.load(f"{path.parent.name}/{path.stem}")
+    # Compared with the options nested in it, so that a new option of InferenceEngine is not left out.
+    assert section["execution"] == asdict(settings.execution)
     assert settings.backend.value == path.parent.name
 
 
