@@ -74,6 +74,19 @@ class DepthBackend(StrEnum):
         return self is DepthBackend.PROMPT_DEPTH_ANYTHING
 
     @property
+    def is_float16_supported(self) -> bool:
+        """
+        Whether the models of the family compute in float16 without overflow.
+
+        Returns
+        -------
+        bool
+            ``False`` for ``ZOEDEPTH`` and ``TIPSV2_DPT``, whose activations exceed the largest float16 value, 65504, so
+            that parts of the depth, or all of it, would be NaN; bfloat16 has the range of float32.
+        """
+        return self not in (DepthBackend.ZOEDEPTH, DepthBackend.TIPSV2_DPT)
+
+    @property
     def weights(self) -> "ModelCatalog":
         """
         Checkpoints of the family with a pinned revision and a known license.
