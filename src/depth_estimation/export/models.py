@@ -1,14 +1,14 @@
 from dataclasses import dataclass
 from typing import ClassVar, override
 
-from inference_engine import ExportManifest
+from inference_engine import ExportedModels
 
 from ..backend import DepthBackend
 from ..results import DepthKind
 
 
 @dataclass(frozen=True, kw_only=True)
-class DepthExportManifest(ExportManifest):
+class ExportedDepthModels(ExportedModels):
     """
     What an export directory records of its estimator, whose backend and depth kind are baked in.
 
@@ -26,7 +26,7 @@ class DepthExportManifest(ExportManifest):
         The model: its file name in the directory, or its Triton model name.
     """
 
-    MANIFEST_FILE: ClassVar[str] = "depth_export.json"
+    FILE_NAME: ClassVar[str] = "depth_export.json"
     MODEL_NAME: ClassVar[str] = "estimator"
     EXPORT_KIND: ClassVar[str] = "depth estimator"
 

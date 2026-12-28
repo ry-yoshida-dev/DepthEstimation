@@ -8,7 +8,7 @@ Export of checkpoints for ONNX Runtime or a Triton server, which `EstimatorLoade
 
 | Component | Description |
 | --------- | ----------- |
-| [manifest.py](./manifest.py) | `DepthExportManifest`: the record of what was exported, checked against the settings that load it. |
+| [models.py](./models.py) | `ExportedDepthModels`: the record of what was exported, checked against the settings that load it. |
 | [onnx/](./onnx/README.md) | `DepthExporter`: the export to ONNX. |
 
 ## Examples
