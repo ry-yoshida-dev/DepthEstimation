@@ -147,7 +147,7 @@ def test_config_file_is_read(tmp_path: Path) -> None:
         ("estimator: {backend: 1, weights: {name: x}, depth_kind: metric}", "is malformed"),
         ("estimator: {backend: null, weights: {name: x}, depth_kind: metric}", "is malformed"),
         ("estimator: {backend: dpt, weights: {name: 1}, depth_kind: metric}", "is malformed"),
-        ("estimator: {backend: dpt", "is malformed"),
+        ("estimator: {backend: dpt", "is not YAML"),
         ("estimator: {backend: dpt, weights: {name: x}}", "Missing value for field depth_kind"),
         ("estimator: {backend: dpt, weights: {name: x}, depth_kind: metric, typo: 1}", "Unexpected keys"),
         ("other: {}", "'estimator' not found"),
@@ -251,22 +251,15 @@ def test_no_image_is_overwritten_by_the_depth_of_another(
 
 
 @pytest.mark.parametrize(("first", "second"), [("IMG", "img"), ("\u00e9", "e\u0301")])
-def test_names_the_file_system_takes_for_one_never_lose_a_result(
+def test_names_a_file_system_may_take_for_one_are_refused(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], first: str, second: str
 ) -> None:
     write_images(tmp_path / "x", [f"{first}.png"])
     write_images(tmp_path / "y", [f"{second}.png"])
-    is_one_file: bool = (tmp_path / "x" / f"{second}.png").exists()
-    arguments: list[str | Path] = [tmp_path / "x", tmp_path / "y", "--preset", "dpt/vit_large"]
-    if is_one_file:
-        with pytest.raises(SystemExit):
-            run(*arguments, "--output-directory", tmp_path / "out")
-        assert "overwrite each other" in capsys.readouterr().err
-        assert StubEstimator.received_settings == []
-        assert list((tmp_path / "out").iterdir()) == []
-    else:
-        run(*arguments, "--output-directory", tmp_path / "out")
-        assert len(list((tmp_path / "out").iterdir())) == 4
+    with pytest.raises(SystemExit):
+        run(tmp_path / "x", tmp_path / "y", "--preset", "dpt/vit_large", "--output-directory", tmp_path / "out")
+    assert "overwrite each other" in capsys.readouterr().err
+    assert StubEstimator.received_settings == []
 
 
 def test_an_unwritable_output_directory_stops_before_loading(

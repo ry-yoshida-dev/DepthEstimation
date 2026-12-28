@@ -1,8 +1,6 @@
 import argparse
 import os
 import sys
-import unicodedata
-from collections import defaultdict
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -104,7 +102,9 @@ class EstimateCommand:
             cls._check_images_are_kept(images.paths, output_directory)
             settings: EstimatorSettings = cls._settings(parser, namespace)
             output_directory.mkdir(parents=True, exist_ok=True)
-            cls._check_outputs_are_distinct(images.paths, output_directory)
+            # Finds out before the model is loaded that nothing can be written.
+            with TemporaryDirectory(dir=output_directory):
+                pass
         except (OSError, KeyError, TypeError, ValueError) as error:
             # str() of a KeyError is the repr of its message.
             parser.error(str(error.args[0] if isinstance(error, KeyError) else error))
@@ -139,26 +139,6 @@ class EstimateCommand:
                         raise ValueError(
                             f"{output_path} would overwrite the image {image}; choose another --output-directory."
                         )
-
-    @staticmethod
-    def _check_outputs_are_distinct(paths: Sequence[str], output_directory: Path) -> None:
-        stems: defaultdict[str, list[str]] = defaultdict(list)
-        for path in map(Path, paths):
-            stems[unicodedata.normalize("NFC", path.stem).casefold()].append(path.stem)
-        # Whether names differing in case or Unicode form are one file depends on the file system, so it is asked.
-        # Creating the directory also finds out before the model is loaded that nothing can be written.
-        with TemporaryDirectory(dir=output_directory) as probe_directory:
-            for similar_stems in stems.values():
-                if len(similar_stems) == 1:
-                    continue
-                for stem in similar_stems:
-                    probe: Path = Path(probe_directory, stem)
-                    if probe.exists():
-                        raise ValueError(
-                            f"images would overwrite each other's output, sharing the names {similar_stems} in "
-                            + f"{output_directory}."
-                        )
-                    probe.touch()
 
     @staticmethod
     def _usable_images(images: ImageIterator, estimator: DepthEstimator, warnings: TextIO) -> Iterator[Image.Image]:

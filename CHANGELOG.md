@@ -21,8 +21,8 @@ All notable changes are recorded here. The format follows
 - `depth-estimate` skips and reports images the model cannot take, such as sides below 32 pixels with GLPN, instead of
   stopping in the middle of a directory.
 - `depth-estimate` refuses an output directory in which a result would overwrite one of the input images, such as
-  `a.png` next to `A.jpg` where the file system ignores case, and images whose results would share a file there. An
-  output directory that is a file or cannot be written to is an argument error.
+  `a.png` next to `A.jpg` where the file system ignores case, and images whose names differ only in case or Unicode
+  form. An output directory that is a file or cannot be written to is an argument error.
 - Prompt Depth Anything in bfloat16 or float16 returned NaN for every pixel when the prompt depth was nearly flat, such
   as a wall at 2.000 to 2.003 m. Its output is now scaled to meters in float32, which also makes half precision more
   accurate.
@@ -34,6 +34,8 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 
+- Needs DictConfigHandler 0.3.1, ImageContainer 0.5.1, InferenceEngine 0.8.0, ModelDownloader 0.6.0 and ModelLoader 0.2.0.
+- The presets list `fixed_batch_size` of the Core ML settings.
 - **Breaking:** settings with float16 for `zoedepth` and `tipsv2_dpt` raise `ValueError`. Both overflow in float16 and
   returned NaN, TIPSv2 for every pixel; use bfloat16.
 - **Breaking:** images too small or too elongated for a processor raise `ValueError` naming their size, where ZoeDepth
