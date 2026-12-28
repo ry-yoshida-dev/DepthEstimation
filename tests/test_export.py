@@ -32,7 +32,7 @@ from depth_estimation import (
     EstimatorSettings,
     PromptDepth,
 )
-from depth_estimation.export import DepthExportManifest
+from depth_estimation.export import ExportedDepthModels
 from depth_estimation.export.onnx.size_cast_patcher import SizeCastPatcher
 
 URL: str = "localhost:8000"
@@ -92,9 +92,9 @@ def onnx_settings(settings: EstimatorSettings, directory: Path) -> EstimatorSett
 def test_onnx_estimator_matches_the_pytorch_estimator(tmp_path: Path, checkpoint: TinyCheckpoint) -> None:
     settings: EstimatorSettings = checkpoint.settings(tmp_path / "checkpoint")
     directory: Path = tmp_path / "export"
-    manifest: DepthExportManifest = DepthExporter().export(settings, directory)
-    assert manifest == DepthExportManifest.read(directory)
-    assert manifest == DepthExportManifest(
+    exported_models: ExportedDepthModels = DepthExporter().export(settings, directory)
+    assert exported_models == ExportedDepthModels.read(directory)
+    assert exported_models == ExportedDepthModels(
         backend=settings.backend,
         depth_kind=settings.depth_kind,
         source_weights=settings.weights.name,
@@ -114,7 +114,7 @@ def test_triton_estimator_matches_the_pytorch_estimator(
         settings, directory, OnnxExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="prompt")
     )
     server: InProcessTritonServer = InProcessTritonServer(
-        directory / DepthExportManifest.TRITON_REPOSITORY_DIRECTORY, protocol, URL
+        directory / ExportedDepthModels.TRITON_REPOSITORY_DIRECTORY, protocol, URL
     )
     monkeypatch.setitem(sys.modules, protocol.client_module, server.client_module())
     triton_settings: EstimatorSettings = dataclasses.replace(
@@ -130,7 +130,7 @@ def test_triton_estimator_matches_the_pytorch_estimator(
 
 @pytest.fixture
 def onnx_export(tmp_path: Path) -> EstimatorSettings:
-    DepthExportManifest(
+    ExportedDepthModels(
         backend=DepthBackend.DPT,
         depth_kind=DepthKind.RELATIVE_INVERSE,
         source_weights="Intel/dpt-large",
@@ -158,7 +158,7 @@ def test_export_loads_only_with_the_settings_it_was_made_for(onnx_export: Estima
 def test_the_use_of_an_export_is_checked_for_the_weights_it_was_made_from(
     tmp_path: Path, onnx_export: EstimatorSettings, source_weights: str
 ) -> None:
-    dataclasses.replace(DepthExportManifest.read(tmp_path), source_weights=source_weights).write(tmp_path)
+    dataclasses.replace(ExportedDepthModels.read(tmp_path), source_weights=source_weights).write(tmp_path)
     with pytest.raises(UseRestrictionError, match=source_weights):
         EstimatorLoader.load(onnx_export, ModelDownloader(use_policy=COMMERCIAL))
     licensed: WeightsSettings = dataclasses.replace(onnx_export.weights, license=License.MIT)

@@ -7,7 +7,7 @@ from model_downloader import ModelDownloader
 from ...backend import DepthBackend
 from ...loading import CheckpointLoader
 from ...settings import EstimatorSettings
-from ..manifest import DepthExportManifest
+from ..models import ExportedDepthModels
 from .size_cast_patcher import SizeCastPatcher
 from .source import DepthOnnxSource
 
@@ -39,7 +39,7 @@ class DepthExporter:
         export_settings: OnnxExportSettings | None = None,
         *,
         model_downloader: ModelDownloader | None = None,
-    ) -> DepthExportManifest:
+    ) -> ExportedDepthModels:
         """
         Export the checkpoint of ``settings``.
 
@@ -60,8 +60,8 @@ class DepthExporter:
 
         Returns
         -------
-        DepthExportManifest
-            Manifest saved in ``directory``.
+        ExportedDepthModels
+            Exported models, as recorded in ``directory``.
 
         Raises
         ------

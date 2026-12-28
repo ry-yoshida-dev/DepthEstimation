@@ -9,11 +9,11 @@ from PIL import Image
 
 from ...loading import DepthModel, DepthProcessor
 from ...settings import EstimatorSettings
-from ..manifest import DepthExportManifest
+from ..models import ExportedDepthModels
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
-class DepthOnnxSource(OnnxCheckpointSource[DepthExportManifest]):
+class DepthOnnxSource(OnnxCheckpointSource[ExportedDepthModels]):
     """
     What is exported of a loaded checkpoint: the ``DepthModel`` PyTorch runs, saved with its image processor.
 
@@ -47,7 +47,7 @@ class DepthOnnxSource(OnnxCheckpointSource[DepthExportManifest]):
         Returns
         -------
         dict[str, OnnxModelSource]
-            Model by ``DepthExportManifest.MODEL_NAME``.
+            Model by ``ExportedDepthModels.MODEL_NAME``.
         """
         # The fused attention of PyTorch cannot be decomposed for ONNX with the position bias of BEiT.
         self.model.model.set_attn_implementation("eager")
@@ -66,7 +66,7 @@ class DepthOnnxSource(OnnxCheckpointSource[DepthExportManifest]):
         if len({probe.shape for probe in probes}) == 1:
             dynamic_axes[DepthModel.PIXEL_VALUES] = {0: OnnxCheckpointExporter.BATCH_AXIS}
         return {
-            DepthExportManifest.MODEL_NAME: OnnxModelSource(
+            ExportedDepthModels.MODEL_NAME: OnnxModelSource(
                 module=self.model.float(),
                 example_inputs=example_inputs,
                 output_names=self.model.output_names,
@@ -91,7 +91,7 @@ class DepthOnnxSource(OnnxCheckpointSource[DepthExportManifest]):
         self.processor.save_pretrained(directory)
 
     @override
-    def manifest(self, runtime: RuntimeKind, model_names: Mapping[str, str]) -> DepthExportManifest:
+    def exported_models(self, runtime: RuntimeKind, model_names: Mapping[str, str]) -> ExportedDepthModels:
         """
         Record the settings baked into the model.
 
@@ -104,13 +104,13 @@ class DepthOnnxSource(OnnxCheckpointSource[DepthExportManifest]):
 
         Returns
         -------
-        DepthExportManifest
-            Manifest of the export.
+        ExportedDepthModels
+            Exported models.
         """
-        return DepthExportManifest(
+        return ExportedDepthModels(
             runtime=runtime,
             backend=self.settings.backend,
             depth_kind=self.settings.depth_kind,
             source_weights=self.settings.weights.name,
-            estimator=model_names[DepthExportManifest.MODEL_NAME],
+            estimator=model_names[ExportedDepthModels.MODEL_NAME],
         )

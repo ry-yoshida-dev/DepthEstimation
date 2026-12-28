@@ -8,7 +8,7 @@ from model_downloader import ModelDownloader
 from model_loader.transformers import TransformersLoader
 
 from .estimator import DepthEstimator
-from .export import DepthExportManifest
+from .export import ExportedDepthModels
 from .loading import CheckpointLoader, DepthProcessor
 from .settings import EstimatorSettings
 
@@ -75,16 +75,16 @@ class EstimatorLoader:
     @staticmethod
     def _load_export(settings: EstimatorSettings, model_downloader: ModelDownloader) -> DepthEstimator:
         directory: Path = Path(settings.weights.name)
-        manifest: DepthExportManifest = DepthExportManifest.read(directory)
-        manifest.check_runtime(settings.execution.runtime, directory)
+        exported_models: ExportedDepthModels = ExportedDepthModels.read(directory)
+        exported_models.check_runtime(settings.execution.runtime, directory)
         for name, exported, requested in (
-            ("backend", manifest.backend, settings.backend),
-            ("depth_kind", manifest.depth_kind, settings.depth_kind),
+            ("backend", exported_models.backend, settings.backend),
+            ("depth_kind", exported_models.depth_kind, settings.depth_kind),
         ):
             if exported != requested:
                 raise ValueError(f"{directory} was exported with {name} {exported}, not {requested}.")
         license: LicenseExpression = model_downloader.check_use(
-            settings.backend.weights, replace(settings.weights, name=manifest.source_weights)
+            settings.backend.weights, replace(settings.weights, name=exported_models.source_weights)
         )
         # The processor was saved as in a checkpoint folder, without its model.
         loader: TransformersLoader = TransformersLoader(
@@ -93,6 +93,6 @@ class EstimatorLoader:
         return DepthEstimator(
             settings=settings,
             processor=cast(DepthProcessor, loader.load_image_processor()),
-            model=settings.execution.open_model(directory, manifest.estimator),
+            model=settings.execution.open_model(directory, exported_models.estimator),
             license=license,
         )
