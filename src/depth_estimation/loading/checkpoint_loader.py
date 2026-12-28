@@ -9,6 +9,7 @@ from ..results import DepthKind
 from ..settings import EstimatorSettings
 from .model import DepthModel
 from .processor import DepthProcessor
+from .zoedepth_model import ZoeDepthModel
 
 
 class CheckpointLoader:
@@ -53,7 +54,8 @@ class CheckpointLoader:
         loader: TransformersLoader = TransformersLoader(location.keywords, is_pickle_allowed=location.is_pickle_allowed)
         cls.check(settings, loader.load_configuration())
         processor: DepthProcessor = cast(DepthProcessor, loader.load_image_processor())
-        return DepthModel(loader.load_model(settings.backend.model_class), settings.backend), processor
+        wrapper: type[DepthModel] = ZoeDepthModel if settings.backend is DepthBackend.ZOEDEPTH else DepthModel
+        return wrapper(loader.load_model(settings.backend.model_class), settings.backend), processor
 
     @classmethod
     def check(cls, settings: EstimatorSettings, configuration: Mapping[str, object]) -> None:
