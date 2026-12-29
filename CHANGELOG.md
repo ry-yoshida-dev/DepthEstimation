@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
 ### Added
 
 - `DepthEstimator.check_image` tells from the mode and size of an image whether the model can take it.
