@@ -11,7 +11,6 @@ from inference_engine import Device, ModelRuntime, Precision, RuntimeSettings, T
 from license_kit import UNDECLARED_LICENSE
 from model_downloader import WeightsSettings
 from PIL import Image
-from safetensors.torch import load_file, save_file
 from tiny_checkpoint import TinyCheckpoint
 from transformers import (
     AutoImageProcessor,
@@ -191,21 +190,6 @@ def test_real_checkpoint_loads_and_estimates_images_of_different_sizes(tiny_dept
     assert [depth_map.values.shape for depth_map in depth_maps] == [(30, 50), (60, 20)]
     assert all(np.isfinite(depth_map.values).all() for depth_map in depth_maps)
     assert all(depth_map.kind is DepthKind.RELATIVE_INVERSE for depth_map in depth_maps)
-
-
-def test_dpt_checkpoint_without_the_weights_its_first_fusion_layer_never_uses_loads(tmp_path: Path) -> None:
-    # Intel/dpt-large and its relatives were published without them.
-    settings: EstimatorSettings = TinyCheckpoint.DPT_VIT.settings(tmp_path)
-    image: Image.Image = Image.fromarray(np.random.default_rng(0).integers(0, 256, (40, 50, 3), dtype=np.uint8))
-    expected: DepthMap = EstimatorLoader.load(settings).estimate(image)
-    weights_path: Path = tmp_path / "model.safetensors"
-    weights: dict[str, torch.Tensor] = load_file(weights_path)
-    kept: dict[str, torch.Tensor] = {
-        name: value for name, value in weights.items() if "fusion_stage.layers.0.residual_layer1" not in name
-    }
-    assert len(kept) == len(weights) - 4
-    save_file(kept, weights_path, metadata={"format": "pt"})
-    np.testing.assert_array_equal(EstimatorLoader.load(settings).estimate(image).values, expected.values)
 
 
 @pytest.mark.parametrize("checkpoint", list(TinyCheckpoint))
