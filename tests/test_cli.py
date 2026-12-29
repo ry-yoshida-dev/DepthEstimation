@@ -260,6 +260,7 @@ def test_names_a_file_system_may_take_for_one_are_refused(
         run(tmp_path / "x", tmp_path / "y", "--preset", "dpt/vit_large", "--output-directory", tmp_path / "out")
     assert "overwrite each other" in capsys.readouterr().err
     assert StubEstimator.received_settings == []
+    assert not (tmp_path / "out").exists()
 
 
 def test_an_unwritable_output_directory_stops_before_loading(

@@ -8,7 +8,6 @@ from tempfile import TemporaryDirectory
 from typing import ClassVar, TextIO
 
 import numpy as np
-import yaml
 from image_container import HighBitDepth, ImageExtension, ImageFormat, ImageIterator, SkippedImageFile
 from inference_engine import Device, Precision, RuntimeKind, RuntimeSettings
 from model_downloader import WeightsSettings
@@ -196,7 +195,7 @@ class EstimateCommand:
         elif namespace.config is not None:
             try:
                 settings = ESTIMATOR_PRESETS.load_file(namespace.config)
-            except (AttributeError, yaml.YAMLError) as error:
+            except AttributeError as error:
                 # A field of the wrong type fails where the settings use it, before its type is checked.
                 parser.error(f"{namespace.config} is malformed: {error}")
         else:

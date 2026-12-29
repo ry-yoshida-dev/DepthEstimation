@@ -22,7 +22,6 @@ dependencies = [
     "torch",
     "torchvision",
     "transformers>=5.20,<6",
-    "pyyaml",
     "array-type>=0.1.0",
     "dataclass-initializer>=0.2.0",
     "dictconfig-handler>=0.3.1",
@@ -43,7 +42,7 @@ Homepage = "https://github.com/ry-yoshida-dev/DepthEstimation"
 [project.optional-dependencies]
 onnx = ["inference-engine[onnx]>=0.8.0"]
 triton = ["inference-engine[triton]>=0.8.0"]
-dev = ["depth-estimation[onnx,triton]", "pytest>=8.0", "types-PyYAML", "mypy", "basedpyright", "ruff"]
+dev = ["depth-estimation[onnx,triton]", "pytest>=8.0", "pyyaml", "types-PyYAML", "mypy", "basedpyright", "ruff"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
