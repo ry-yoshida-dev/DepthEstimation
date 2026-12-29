@@ -101,7 +101,9 @@ class EstimateCommand:
             cls._check_images_are_kept(images.paths, output_directory)
             settings: EstimatorSettings = cls._settings(parser, namespace)
             output_directory.mkdir(parents=True, exist_ok=True)
-            cls._check_is_writable(output_directory)
+            # Finds out before the model is loaded that nothing can be written.
+            with TemporaryDirectory(dir=output_directory):
+                pass
         except (OSError, KeyError, TypeError, ValueError) as error:
             # str() of a KeyError is the repr of its message.
             parser.error(str(error.args[0] if isinstance(error, KeyError) else error))
@@ -136,12 +138,6 @@ class EstimateCommand:
                         raise ValueError(
                             f"{output_path} would overwrite the image {image}; choose another --output-directory."
                         )
-
-    @staticmethod
-    def _check_is_writable(output_directory: Path) -> None:
-        # Writing is tried, as the permission bits do not tell for every file system and user.
-        with TemporaryDirectory(dir=output_directory):
-            pass
 
     @staticmethod
     def _usable_images(images: ImageIterator, estimator: DepthEstimator, warnings: TextIO) -> Iterator[Image.Image]:
