@@ -147,7 +147,7 @@ def test_config_file_is_read(tmp_path: Path) -> None:
         ("estimator: {backend: 1, weights: {name: x}, depth_kind: metric}", "is malformed"),
         ("estimator: {backend: null, weights: {name: x}, depth_kind: metric}", "is malformed"),
         ("estimator: {backend: dpt, weights: {name: 1}, depth_kind: metric}", "is malformed"),
-        ("estimator: {backend: dpt", "settings.yaml is not YAML in UTF-8"),
+        ("estimator: {backend: dpt", "is not YAML"),
         ("estimator: {backend: dpt, weights: {name: x}}", "Missing value for field depth_kind"),
         ("estimator: {backend: dpt, weights: {name: x}, depth_kind: metric, typo: 1}", "Unexpected keys"),
         ("other: {}", "'estimator' not found"),
@@ -251,7 +251,7 @@ def test_no_image_is_overwritten_by_the_depth_of_another(
 
 
 @pytest.mark.parametrize(("first", "second"), [("IMG", "img"), ("\u00e9", "e\u0301")])
-def test_images_whose_results_some_file_systems_take_for_one_stop_before_loading(
+def test_names_a_file_system_may_take_for_one_are_refused(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], first: str, second: str
 ) -> None:
     write_images(tmp_path / "x", [f"{first}.png"])

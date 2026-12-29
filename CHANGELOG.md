@@ -6,8 +6,6 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-Needs InferenceEngine 0.7.0, ImageContainer 0.5.1 and DictConfigHandler 0.3.1.
-
 ### Added
 
 - `DepthEstimator.check_image` tells from the mode and size of an image whether the model can take it.
@@ -18,13 +16,13 @@ Needs InferenceEngine 0.7.0, ImageContainer 0.5.1 and DictConfigHandler 0.3.1.
 
 - ZoeDepth checkpoints with several depth ranges (`zoedepth/nyu_kitti`) chose one range for the whole mini-batch, so
   outdoor images next to indoor ones got indoor depth. The range is now chosen for each image, and results no longer
-  depend on the batch size.
+  depend on the batch size. A mini-batch holding both kinds runs the model again for each range, about twice the work.
 - `estimate_images` checks every image before the first one is estimated; an unusable last image wasted the work.
 - `depth-estimate` skips and reports images the model cannot take, such as sides below 32 pixels with GLPN, instead of
   stopping in the middle of a directory.
 - `depth-estimate` refuses an output directory in which a result would overwrite one of the input images, such as
-  `a.png` next to `A.jpg` where the file system ignores case, and, on every system, images whose names differ only in
-  case or Unicode normalization. An output directory that is a file or cannot be written to is an argument error.
+  `a.png` next to `A.jpg` where the file system ignores case, and images whose names differ only in case or Unicode
+  form. An output directory that is a file or cannot be written to is an argument error.
 - Prompt Depth Anything in bfloat16 or float16 returned NaN for every pixel when the prompt depth was nearly flat, such
   as a wall at 2.000 to 2.003 m. Its output is now scaled to meters in float32, which also makes half precision more
   accurate.
@@ -36,12 +34,13 @@ Needs InferenceEngine 0.7.0, ImageContainer 0.5.1 and DictConfigHandler 0.3.1.
 
 ### Changed
 
+- Needs DictConfigHandler 0.3.1, ImageContainer 0.5.1, InferenceEngine 0.8.0, ModelDownloader 0.6.0 and ModelLoader 0.2.0.
+- The presets list `fixed_batch_size` of the Core ML settings.
 - **Breaking:** settings with float16 for `zoedepth` and `tipsv2_dpt` raise `ValueError`. Both overflow in float16 and
   returned NaN, TIPSv2 for every pixel; use bfloat16.
 - **Breaking:** images too small or too elongated for a processor raise `ValueError` naming their size, where ZoeDepth
   raised `RuntimeError`.
 - **Breaking:** `PromptDepth.from_image` refuses palette images, whose palette indices it took for depth.
-- The presets write out `fixed_batch_size`, the Core ML option InferenceEngine 0.7.0 adds, at its default of null.
 
 ## [0.3.0] - 2026-12-28
 
@@ -56,8 +55,6 @@ Needs InferenceEngine 0.6.0.
   | ------ | ----- |
   | `DepthExportManifest` | `ExportedDepthModels` |
   | `export.manifest` | `export.models` |
-
-## [0.2.0] - 2026-12-28
 
 ## [0.2.0] - 2026-12-28
 
