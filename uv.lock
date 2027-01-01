@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-24T11:43:10.767082Z"
+exclude-newer = "2026-12-25T07:00:18.846539Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
@@ -224,15 +224,15 @@ wheels = [
 
 [[package]]
 name = "array-utility"
-version = "0.2.0"
+version = "0.3.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
     { name = "numpy" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ArrayUtility/releases/download/v0.2.0/array_utility-0.2.0.tar.gz", hash = "sha256:d2b6f7485d7815b77dcc2817d7d136a08ba2ad5fdf60aa8b5bf81f45bf8182dd" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ArrayUtility/releases/download/v0.3.0/array_utility-0.3.0.tar.gz", hash = "sha256:065da1fa63c8f3cb297bf022fd788740bffc138bcb3585e6e696ee651a864257" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ArrayUtility/releases/download/v0.2.0/array_utility-0.2.0-py3-none-any.whl", hash = "sha256:abe3e8f127a8e5885fa128e10a3fb22a7a900fbbebafbc2af12ce1506e0a1eca" },
+    { url = "https://github.com/ry-yoshida-dev/ArrayUtility/releases/download/v0.3.0/array_utility-0.3.0-py3-none-any.whl", hash = "sha256:bbadfba7a810402ff0a49cf2d35795bf395c9b834d37b747e05b049a344e5dcd" },
 ]
 
 [[package]]
@@ -1063,7 +1063,7 @@ wheels = [
 
 [[package]]
 name = "image-container"
-version = "0.5.1"
+version = "0.5.2"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "numpy" },
@@ -1072,9 +1072,9 @@ dependencies = [
     { name = "pillow-heif" },
     { name = "torch" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.5.1/image_container-0.5.1.tar.gz", hash = "sha256:4741acdc0d089d20004b95e8a4cbaa164648438626983d3fb14fba506c1170a5" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.5.2/image_container-0.5.2.tar.gz", hash = "sha256:5fcf668af5393afaddd0816bd7e5ca989dbe248d4a68052f0826bdd69ad20212" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.5.1/image_container-0.5.1-py3-none-any.whl", hash = "sha256:59bf43f14be3b48ac2628ca39861dfecf57addf6e08a0ced913a9ebd1af6167b" },
+    { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.5.2/image_container-0.5.2-py3-none-any.whl", hash = "sha256:928cfcd001973bc321c02839e3e86550dc1b8eeb247e78861b276034ec0d3d3c" },
 ]
 
 [[package]]
@@ -1420,14 +1420,14 @@ wheels = [
 
 [[package]]
 name = "model-loader"
-version = "0.2.0"
+version = "0.2.1"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "torch" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.2.0/model_loader-0.2.0.tar.gz", hash = "sha256:a3a5a4993f12cebe9a61b3e66d86034a1e8cd7c96e8e904fcb646e588e3dbb33" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.2.1/model_loader-0.2.1.tar.gz", hash = "sha256:34dccdf0916daeb0f8046b1556b51b8e0d1633cc96026428c0b12653b128e252" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.2.0/model_loader-0.2.0-py3-none-any.whl", hash = "sha256:6305165c7a5dea28071482a65612feced1dc7766b553f628d828b7f7edc4bd78" },
+    { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.2.1/model_loader-0.2.1-py3-none-any.whl", hash = "sha256:faaec43de8b4096a1bbf7cc94677ee55645cfe8c255a70e2c5923d50e4cfda71" },
 ]
 
 [package.optional-dependencies]
